@@ -27,6 +27,9 @@
        chaseEdge  how much easier (+) or harder (-) chasing is in this
                   competition than the model expects, as a shift in log-odds
        simulated  true for the made-up demo match
+       realClock  true when every ball's t is a real time, not an estimate, so
+                  the forecasts can learn how fast this match is being played
+       importance 0 to 1: how much is at stake (a final is 1), if known
 
      addBall(match, ball), for every delivery in order, wides and no-balls included:
        inn        1 or 2
@@ -376,6 +379,10 @@
     const limits = limitsOf(match);
     const { wp, tension } = tensionOf(d.inn, d.total, d.wkts, d.legalBalls, match.target, recentWicket, levelOf(match), limits, edgeOf(match));
     d.wp = wp; d.tension = tension;
+    // What the scoreboard said at this ball. The forecasts in intel/ read these
+    // rather than the match, which in a replay already knows how it ended.
+    d.limits = limits;
+    d.target = d.inn === 2 || match.innings[0].endIdx === i ? match.target : null;
     d.alerts = [];
     const s = snapshot(match, st);
     const team = s.names.bat;
@@ -786,7 +793,7 @@
         ? `Par here is about ${s.par}. ${s.names.first} are heading for ${s.projected}, so that would be ${s.projected >= s.par ? 'above' : 'below'} par.`
         : `${s.names.first} made ${s.firstInnings.total}, against a par of about ${s.par} here.`;
     }
-    if (/danger|who|best/.test(t)) {
+    if (/danger|star|best (batter|batsman|bowler|player)|who.*(watch|batting|bowling)/.test(t)) {
       const bat = s.batters.slice().sort((a, b) => b.runs - a.runs)[0];
       const bowl = s.topBowlers[0];
       return `${bat ? `${bat.name} (${bat.runs}* off ${bat.balls}) is the batter to watch. ` : ''}${bowl ? `Best bowler so far: ${bowl.name}, ${bowl.figures}.` : ''}`;
@@ -1040,6 +1047,9 @@
     simulateFeed, simulateMatch,
     stateAt, windowFacts, localCatchUp, localAnswer, tensionReason,
     chaseWinChance, tensionLabel, verdictFor, oversLabel, clockLabel, symbol, TENSE,
+    // the maths itself, for the forecasts in intel/ and the tools. MODEL is
+    // shared, so the backtest can swap in a fit that never saw its test matches.
+    MODEL, BALLS, tensionOf, expRuns, sdRuns, levelOf, edgeOf, guessNext, rngFrom, ordinal,
   };
 });
 
