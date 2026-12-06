@@ -1,13 +1,20 @@
 # Dip In
 
-A live-match companion for cricket fans who can't watch every ball. It tells you whether the match is worth watching right now, pings you only when it gets tense, and catches you up on what you missed when you come back.
+**A predictive, risk-aware and personalized attention optimization framework for cricket spectators.**
+
+A companion for cricket fans who can't watch every ball. It tells you whether to watch now, how long you can safely step away, and where your limited minutes are best spent. When you come back, it catches you up.
 
 ## What it does
 
-- **Should I watch?** A tension meter from 0 to 100, built from how close the result is, how late it is in the match and how recently a wicket fell. The top of the screen shifts from cool blue to hot red with it.
-- **Pings that are worth it.** Alerts for tense finishes, big wickets and last overs, nothing else. A lock-screen view shows what a fan sees while they're away.
-- **Catch me up.** A summary of everything since you last looked, innings break included.
-- **Ask.** Questions about the match ("Can CSK still win?", "Who bowls the last over?"), answered from the live scorecard.
+- **Should I watch?** A tension meter from 0 to 100, built from how close the result is, how late it is and how much one ball could change. The top of the screen shifts from cool blue to hot red with it.
+- **Your plan.** Say you have 30 minutes. Dip In plays out the rest of the match 1,000 times after every ball and works out when those minutes are worth most.
+- **Can I leave?** Pick 1, 3, 5, 10 or 15 minutes, or any number of minutes, overs or balls, and see the chance of missing something.
+- **What's coming.** A forecast of the tension ahead, drawn apart from what has happened.
+- **Pings that are worth it.** They look ahead, know your time and taste, never repeat themselves, and say why they were sent. A lock-screen view shows what a fan sees while away.
+- **Your kind of fan.** Eight profiles, favourite players, and weights you can set yourself. It learns a little from what you open and skip, and says so when it doesn't know you yet.
+- **Catch me up.** What happened, what mattered most, whether the earlier advice held up, and what to do now.
+- **Ask.** "Can I leave for ten minutes?", "When should I come back?", "What if a wicket falls?" Worked out by the engines, with no AI needed.
+- **Behind the numbers.** A dashboard with every figure behind the advice, a what-if simulator, and the test results.
 
 Three matches are included: a made-up demo match with a one-run finish, and two real finals replayed ball by ball from Cricsheet data, the IPL 2019 Final (MI v CSK) and the 2024 men's T20 World Cup Final (India v South Africa).
 
@@ -25,78 +32,70 @@ Then open http://localhost:5317.
 node build.js
 ```
 
-This writes `dist/index.html`, one self-contained file for any static host, and `dist/dipin.html`, the same page without the document skeleton.
+This writes `dist/index.html`, one self-contained file for any static host, and `dist/dipin.html`, the same page without the document skeleton. The folder can also be served as it is. No server code, build step or API key is needed, so it works on Vercel as a plain static site.
+
+## Does it work?
+
+<!-- results:start -->
+Tested on **4,371 T20 matches** from 2024-01-01 to 2026-12-04 that nothing was fitted or tuned on, against simulated viewers:
+
+- **Its chances are honest.** When it gave a chance of missing something in ten minutes, it was off by 0.9 points on average. Safe windows set at 15% risk were interrupted 14.5% of the time.
+- **Planning beats reacting.** With 30 minutes to spend, it captured 68% more of what makes cricket worth watching than Dip In's old pings, and 23% more than the best rules without forecasts. It saw 74% of close finishes; they saw 21% and 58%.
+- **The hardest rival needs no app.** Simply watching the last 6 overs sees 91% of close finishes. Dip In captures about as much overall, in 11 minutes instead of 18, because it doesn't call you back for games that are already decided. With 15 or 60 minutes, that habit captures slightly more (4% and 5%), for 1.7 and 1.8 times the viewing.
+
+![Six ways of spending 30 minutes on a match](docs/img/systems.svg)
+
+[docs/RESULTS.md](docs/RESULTS.md) has every comparison, the calibration, what happens when parts are removed, examples of failures, and how to run it again.
+<!-- results:end -->
 
 ## How it works
 
+```
+ball -> state -> win chance and tension -> 1,000 simulated futures -> forecast, risk, value, plan -> ping or not -> why
+```
+
+[docs/METHOD.md](docs/METHOD.md) has the formulas and the reasons behind them. In short:
+
+1. A model fitted on 2.7 million real deliveries gives the chance of each kind of ball in any situation.
+2. The rest of the match is simulated from the current state, and every simulated ball is scored with the same win and tension formulas as the real one.
+3. The share of futures in which something happens is the chance of it. The time to the first moment worth seeing gives the safe window.
+4. Dynamic programming over the remaining overs decides how to spend the minutes left.
+
 | File | What it does |
 |---|---|
-| `engine.js` | The match engine. Takes a feed of balls and works out the score, win chances, tension and alerts after each one. Also simulates the demo match through the same feed. |
-| `adapters/cricsheet.js` | Turns a Cricsheet match file into that feed, and works out which competition a match belongs to. |
+| `engine.js` | The match engine. Takes a feed of balls and works out the score, win chances, tension and classic alerts after each one. Also simulates the demo match through the same feed. |
+| `intel/` | Everything that looks ahead: match state, ball outcomes, simulator, forecast, risk, what-if, fan, planner, notifications, explanations, answers. Pure functions with no page code. |
+| `adapters/cricsheet.js` | Turns a Cricsheet match file into a feed, and works out which competition a match belongs to. |
+| `data/outcomes.js` | The fitted ball-outcome model. Generated by `tools/make-outcomes.js`. |
 | `data/levels.js` | How high each of 18 T20 competitions scores, season by season, and how much easier or harder chasing is there. Generated by `tools/make-levels.js`. |
+| `data/benchmarks.js` | Backtest results shown in the app. Generated by `tools/report.js`. |
 | `data/replays.js` | The bundled replays, generated by `tools/make-replays.js` from `data/cricsheet/`. |
-| `ai.js` | Talks to a language model for Catch me up and Ask. |
-| `app.js`, `index.html`, `styles.css` | The app itself. |
+| `ai.js` | Talks to a language model for Catch me up and Ask, if one is there. |
+| `app.js`, `views.js`, `index.html`, `styles.css` | The app itself. |
 
-The engine has no idea whether a ball is simulated, replayed or live. A live source only needs to send balls in the format described at the top of `engine.js`, plus two scoreboard messages no ball carries:
-- a rain limit with a revised target;
-- the result, when the engine can't work it out itself (DLS, a super over, no result).
+The engine has no idea whether a ball is simulated, replayed or live. A live source only needs to send balls in the format described at the top of `engine.js`, plus two scoreboard messages no ball carries: a rain limit with a revised target, and the result when the engine can't work it out itself (DLS, a super over, no result).
 
-### Tested on 12,163 real matches
+### AI is optional
 
-`tools/replay-all.js` feeds every T20 in Cricsheet's archives through the engine one ball at a time, as a live feed would. That covers the IPL, 11 other leagues and all T20 internationals, men's and women's. It then checks every innings total, wicket count, crease change and result against Cricsheet.
+Every score, chance, risk and plan comes from the engines. If a language model is reachable, it only puts their answers into words: through the `sample` capability when the page runs as a claude.ai artifact, or a `POST api/ai` route on the same host, which is not part of this repo. Without one, built-in templates do the talking and everything still works.
 
-| Kind of match | Matches | Fully right |
-|---|---|---|
-| Normal | 11,125 | 100% |
-| Rain-shortened | 681 | 100% |
-| No result | 235 | 100% |
-| Tied, including super overs | 118 | 100% |
-| Awarded or forfeited | 4 | 100% |
+## The match engine, tested on real matches
 
-The engine also copes with:
-- miscounted 7-ball overs;
-- penalty runs;
-- two dismissals on one ball;
-- two sides with the same initials.
+`tools/replay-all.js` feeds every T20 in Cricsheet's archives through the engine one ball at a time, as a live feed would. That covers the IPL, 11 other leagues and all T20 internationals, men's and women's. It then checks every innings total, wicket count, crease change and result against Cricsheet. In November 2026 that was 12,163 matches, all fully right except 7 whose own balls don't add up to their result: 11,125 normal, 681 rain-shortened, 235 with no result, 118 tied and 4 awarded.
 
-7 normal matches are left out because Cricsheet's own balls don't add up to its result.
+**Win model.** Fitted on 1,195 IPL matches from 2008 to 2026, in the spirit of DLS: runs still to come from balls and wickets left, scaled to the competition's typical score, then tuned against how real chases finished. On IPL seasons it had not seen (2024 to 2026) it cut the error in chase predictions (log loss) from 1.01 to 0.37. `tools/accuracy.js` scores it in all 18 competitions using only what a live app would know; its chance is off by 0.9 points on average.
 
-### Win model
-
-The win chances come from a model fitted on 1,195 IPL matches from 2008 to 2026:
-
-1. It estimates the runs still to come from balls and wickets left, using the same idea as DLS, scaled to the competition's typical first-innings score.
-2. It turns that into a win chance, tuned against how real chases actually finished.
-3. It shifts that by the competition's chasing edge. Chasing is harder than the runs suggest in lower-scoring women's cricket, and easier in the PSL.
-
-On IPL seasons it never saw (2024 to 2026) it cut the error in chase predictions (log loss) from 1.01 to 0.37.
-
-`tools/accuracy.js` scores it in all 18 competitions, using only what a live app would know: the previous season's level and the edge learnt from earlier seasons. When it says 30%, chasers win about 30%. Its chance is off by **0.9 points** on average, against 17 points if every competition were scored like the IPL.
-
-| Pings, across 11,381 matches | Close finishes pinged | First ping before the end (median) | One-sided games pinged |
-|---|---|---|---|
-| With `data/levels.js` | 89% | 35 balls | 6% |
-| Without it | 82% | 25 balls | 14% |
-
-A competition missing from the table gets the usual level for men's (177) or women's (155) T20. Rerun `tools/make-levels.js` after each season.
-
-### AI
-
-Catch me up and Ask use a language model when one is reachable:
-
-- the `sample` capability, when the page runs as a claude.ai artifact;
-- otherwise a `POST api/ai` route on the same host. That route is not part of this repo yet.
-
-Without either, a built-in narrator answers from the same match facts, so every feature still works offline.
+**Classic pings.** Run again in December 2026 on 11,500 matches, they reached 89% of close finishes, a median 35 balls before the end, and 6% of one-sided games. That run used a win model that had seen some of the same IPL matches, so `docs/RESULTS.md` repeats the test on matches nothing was fitted on.
 
 ## Checks
 
 ```bash
+node --test
 node tools/check-engine.js
 node tools/check-replay.js
 ```
 
+- `node --test` runs the tests for everything in `intel/`, including that a replay can't peek at balls to come.
 - `check-engine` replays the demo match against a recorded baseline and confirms that a ball-by-ball feed rebuilds the same match.
 - `check-replay` compares the replayed finals with Cricsheet's own figures for every batter, bowler and ball.
 
@@ -104,21 +103,26 @@ node tools/check-replay.js
 
 These need match archives from [cricsheet.org/downloads](https://cricsheet.org/downloads/) (for example `ipl_json.zip`, `bbl_json.zip` and `t20s_json.zip`), each unzipped into its own folder:
 
-```bash
-node tools/replay-all.js <folder> [<folder> ...]
-node tools/accuracy.js <folder> [<folder> ...] [--edge]
-node tools/alert-stats.js <folder> [<folder> ...]
-node tools/make-levels.js <folder> [<folder> ...]
-node tools/calibrate.js <ipl folder> [--final]
-```
+| Tool | What it does |
+|---|---|
+| `tools/make-outcomes.js` | Fits the ball-outcome model |
+| `tools/backtest.js` | Tunes on 2023 and tests on 2024 onwards, against five rivals |
+| `tools/report.js` | Turns a backtest into `docs/RESULTS.md` and `data/benchmarks.js` |
+| `tools/speed.js` | Times the whole pipeline on every ball of the bundled matches |
+| `tools/replay-all.js` | Replays every match as a live feed and checks the engine against Cricsheet |
+| `tools/accuracy.js` | Scores the win chances in each competition |
+| `tools/alert-stats.js` | Measures how well the classic pings separate close finishes from one-sided games |
+| `tools/make-levels.js` | Rebuilds `data/levels.js`; run it after each season |
+| `tools/calibrate.js` | Refits the win model on IPL data and tests it on held-out seasons |
 
-- `replay-all` replays every match as a live feed and checks the engine against Cricsheet.
-- `accuracy` scores the win chances in each competition.
-- `alert-stats` measures how well the pings separate close finishes from one-sided games.
-- `make-levels` rebuilds `data/levels.js`.
-- `calibrate` refits the win model on IPL data and tests it on held-out seasons.
+## Limits
+
+- Matches are replays and the lock screen is simulated. Going live needs a ball-by-ball feed, a server to think while the phone sleeps, and push notifications.
+- Minutes are estimates, about four an over, because Cricsheet has no clock times.
+- It knows nothing about players, pitches or weather beyond the scorecard.
+- Speed was measured on a laptop, not on phones.
+- The viewers in the backtest are simulated. Nobody has yet tested whether real fans enjoy matches more.
 
 ## Data
 
 Ball-by-ball data comes from [Cricsheet](https://cricsheet.org) under the [Open Data Commons Attribution License](https://opendatacommons.org/licenses/by/1-0/). The files in `data/cricsheet/` are original Cricsheet files with their data unchanged. The teams in the demo match are made up.
-
