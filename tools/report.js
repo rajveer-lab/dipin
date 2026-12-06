@@ -170,7 +170,7 @@ function calChart() {
       ...list.map((b) => `<circle cx="${X(b.said).toFixed(1)}" cy="${Y(b.real).toFixed(1)}" r="${(4 + 5 * Math.sqrt(b.n / top)).toFixed(1)}" fill="${C.ours}" stroke="${C.bg}" stroke-width="2"/>`),
       T(X(0.5), Y(0) + 38, 'chance Dip In gave', { at: 'middle' }), T(X(0.03), Y(0.94), 'how often it happened')].join('');
   };
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 370" role="img" aria-label="Calibration of two forecasts"><rect width="720" height="370" fill="${C.bg}"/>${one(0, 'Missing something in 10 minutes', calMiss)}${one(360, 'Turning tense within 18 balls', calReach)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 370" role="img" aria-label="Calibration of two forecasts"><rect width="720" height="370" rx="14" fill="${C.bg}"/>${one(0, 'Missing something in 10 minutes', calMiss)}${one(360, 'Turning tense within 18 balls', calReach)}</svg>`;
 }
 function sysChart() {
   const blocks = [['Joy captured', 'gain', (v) => v.toFixed(2)], ['Close finishes seen', 'finish', (v) => pc(v)], ['Minutes watched, of 30', 'minutes', (v) => v.toFixed(1)]];
@@ -187,7 +187,7 @@ function sysChart() {
       return `<path d="M${x0} ${y}h${Math.max(0, len - 4).toFixed(1)}a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-${Math.max(0, len - 4).toFixed(1)}z" fill="${s.ours ? C.ours : C.rest}"/>${T(x0 + len + 7, y + 13, fmt(s[key].v), { fill: C.ink, bold: s.ours })}`;
     }).join('');
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Six ways of spending 30 minutes on a match, compared"><rect width="${W}" height="${H}" fill="${C.bg}"/>${budgets[30].map((s, i) => T(L - 12, 53 + i * 34, s.label, { at: 'end', fill: C.ink, bold: s.ours })).join('')}${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Six ways of spending 30 minutes on a match, compared"><rect width="${W}" height="${H}" rx="14" fill="${C.bg}"/>${budgets[30].map((s, i) => T(L - 12, 53 + i * 34, s.label, { at: 'end', fill: C.ink, bold: s.ours })).join('')}${body}</svg>`;
 }
 
 // ---------- the document ----------
