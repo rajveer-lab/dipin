@@ -44,8 +44,10 @@
       <div class="board" id="board"></div>
       <div class="winbar" id="winbar" aria-label="Win chance"></div>
     </section>
+    <section class="card" id="plan" aria-label="Your plan"></section>
     <section id="actions" class="actions"></section>
     <section id="catchup" aria-live="polite"></section>
+    <section class="card" id="ahead" aria-label="What's coming"></section>
     <section class="card" id="chart" aria-label="How the match has moved"></section>
     <section class="card" id="alerts" aria-label="Alerts"></section>
     <section class="card" id="feed" aria-label="Ball by ball"></section>
@@ -89,7 +91,7 @@
   <div class="chips" id="ask-chips"></div>
   <form class="ask-form" id="ask-form">
     <label class="sr-only" for="ask-input">Your question</label>
-    <input id="ask-input" name="q" type="text" autocomplete="off" maxlength="200" placeholder="Is 175 a good score here?">
+    <input id="ask-input" name="q" type="text" autocomplete="off" maxlength="200" placeholder="Can I leave for ten minutes?">
     <button type="submit" class="btn btn-primary" id="ask-send">Ask</button>
   </form>
   <p class="fine">Answers use only this match's live data.</p>
@@ -105,10 +107,38 @@
   <div class="settings" id="settings"></div>
 </section>
 
+<section class="sheet sheet-lab" id="sheet-lab" role="dialog" aria-modal="true" aria-labelledby="lab-title" hidden>
+  <div class="lab-head">
+    <div>
+      <h2 id="lab-title">Behind the numbers</h2>
+      <p class="fine">How Dip In reaches its advice, and how often it has been right.</p>
+    </div>
+    <button type="button" class="icon-btn" id="lab-close" data-action="close-sheets" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="lab" id="lab-body"></div>
+</section>
+
 <script src="engine.js"></script>
 <script src="adapters/cricsheet.js"></script>
 <script src="data/levels.js"></script>
+<script src="data/outcomes.js"></script>
+<script src="data/benchmarks.js"></script>
 <script src="data/replays.js"></script>
+<script src="intel/state.js"></script>
+<script src="intel/outcomes.js"></script>
+<script src="intel/simulate.js"></script>
+<script src="intel/forecast.js"></script>
+<script src="intel/risk.js"></script>
+<script src="intel/whatif.js"></script>
+<script src="intel/fan.js"></script>
+<script src="intel/plan.js"></script>
+<script src="intel/notify.js"></script>
+<script src="intel/brain.js"></script>
+<script src="intel/explain.js"></script>
+<script src="intel/ask.js"></script>
+<script src="views.js"></script>
 <script src="ai.js"></script>
 <script src="app.js"></script>
 </body>
