@@ -194,6 +194,7 @@
         scoring: o.scoring != null ? o.scoring : levelFor(o.levels, cs),
         chaseEdge: o.levels ? o.levels.edges[competitionOf(cs).key] || 0 : 0,
         competition: competitionOf(cs).name, gender: competitionOf(cs).gender,
+        importance: /^final$/i.test(ev.stage || '') ? 1 : ev.stage ? 0.6 : 0, // a final, another knockout, or a league game
         start: o.start != null ? o.start : 19 * 60 + 30,
         dateLabel: ci.dates && ci.dates[0] ? dateLabel(ci.dates[0]) : '',
         overs: ci.overs || 20, simulated: false, article: false,
