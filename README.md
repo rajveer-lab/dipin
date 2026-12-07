@@ -48,7 +48,7 @@ Every screen below is from the 2024 T20 World Cup final, replayed ball by ball.
     <td align="center" valign="top"><b>Pings worth opening</b><br>They know your time and taste, and explain themselves</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/img/phone-catchup.webp" alt="Catch-up after 25 minutes away: what happened, what mattered, what is next, and the moments that moved the match most" width="250"></td>
+    <td align="center"><img src="docs/img/phone-catchup.webp" alt="Catch-up after 28 minutes away: what happened, what mattered, what is next, and the moments that moved the match most" width="250"></td>
     <td align="center"><img src="docs/img/phone-ask.webp" alt="Ask: answers to can I leave for ten minutes, what if a wicket falls next ball, and when should I come back" width="250"></td>
     <td align="center"><img src="docs/img/phone-fans.webp" alt="Settings: eight kinds of fan, favourite players, acceptable risk and ping style" width="250"></td>
   </tr>
