@@ -69,7 +69,12 @@
   }
 
   const SPEED_MS = { 1: 2200, 4: 550, 16: 140 };
-  const AWAY_MS = 110; // time runs fast while the fan is away
+  // Away, the match never stops. It runs fast, and slower for a few balls after a
+  // ping that calls the fan back, so they can get back while it still matters.
+  const AWAY_MS = 350;
+  const NEAR_MS = 1200;
+  const NEAR_BALLS = 5;
+  const CALLS_BACK = ['return', 'tense', 'heating', 'lastover', 'safeend', 'closein', 'momentum', 'turning'];
   const GROUPS = [
     { id: 'tense', short: 'tense moments', label: 'The game gets tense', hint: 'Close finishes and moments one ball could swing' },
     { id: 'wickets', short: 'big wickets', label: 'Big wickets and collapses', hint: 'A set batter out, or wickets in a cluster' },
@@ -98,7 +103,7 @@
 
   const S = {
     cursor: 0, playing: true, speed: 1, mode: 'watching',
-    away: null, hold: false, lockNotes: [],
+    away: null, near: 0, lockNotes: [],
     pending: null, // set by restart() for the chosen match
     catchUp: null,
     windows: [],
@@ -394,7 +399,7 @@
       S.fired.push(rec);
       if (S.mode === 'away') {
         S.lockNotes.unshift(rec);
-        if (a.group === 'tense' || a.kind === 'result') S.hold = true;
+        if (a.group === 'tense') S.near = NEAR_BALLS;
       } else toast(a);
     }
     if (S.cursor >= LAST) S.playing = false;
@@ -416,26 +421,39 @@
     if (!away) { toast(sent); return; }
     learn('ignored', lastPing()); // the one before went unanswered
     S.lockNotes.unshift(rec);
-    if (HOLD.includes(sent.kind)) S.hold = true;
+    if (CALLS_BACK.includes(sent.kind)) S.near = NEAR_BALLS;
   }
-  // Pings that ask the fan to come back pause the replay so they can be read.
-  const HOLD = ['return', 'tense', 'heating', 'lastover', 'safeend', 'closein', 'momentum', 'turning', 'result'];
   let acc = 0;
-  let lastFrame = performance.now();
-  function frame(now) {
-    const dt = Math.min(1000, now - lastFrame);
-    lastFrame = now;
+  let lastTick = Date.now();
+  function tick() {
+    const now = Date.now();
     const away = S.mode === 'away';
-    if (S.cursor < LAST && (away ? !S.hold : S.playing)) {
+    // Away, all the time that passed counts, even if the phone was asleep.
+    const dt = Math.max(0, away ? now - lastTick : Math.min(1000, now - lastTick));
+    lastTick = now;
+    if (S.cursor < LAST && (away || S.playing)) {
       acc += dt;
-      const step = away ? AWAY_MS : SPEED_MS[S.speed];
+      const stop = performance.now() + 60; // a long gap is caught up over several ticks
       let moved = false;
-      while (acc >= step && S.cursor < LAST && !(S.mode === 'away' && S.hold)) { acc -= step; advance(); moved = true; }
-      if (moved) { if (S.mode === 'watching') thinkSoon(); render(); }
+      while (S.cursor < LAST && performance.now() < stop) {
+        const step = !away ? SPEED_MS[S.speed] : S.near ? NEAR_MS : AWAY_MS;
+        if (acc < step) break;
+        acc -= step;
+        if (S.near) S.near--;
+        advance();
+        moved = true;
+      }
+      if (moved) { if (!away) thinkSoon(); render(); }
     } else acc = 0;
+    return dt;
+  }
+  function frame() {
+    const dt = tick();
     work(Math.min(60, Math.max(7, 0.3 * dt))); // a bigger slice when frames are already far apart
     requestAnimationFrame(frame);
   }
+  // Frames stop in a background tab, so a timer takes over whenever they do.
+  setInterval(() => { if (S.mode === 'away' && Date.now() - lastTick > 200) tick(); }, 250);
 
   function stepAway() {
     if (S.cursor >= LAST) return;
@@ -445,7 +463,7 @@
     const safe = S.view.risk && S.view.risk.safe ? S.view.risk.safe.minutes : 0;
     S.mode = 'away';
     S.away = { from: S.cursor, safe, returnBy: B[S.cursor].t + safe };
-    S.hold = false;
+    S.near = 0;
     S.lockNotes = [];
     S.pending = null;
     acc = 0;
@@ -453,21 +471,24 @@
     const back = $('lock').querySelector('[data-action="come-back"]');
     if (back) back.focus();
   }
-  function comeBack(tapped) {
+  // Tapping a ping, or coming back within two overs of the last one, counts as answering it.
+  function comeBack(note) {
     if (S.mode !== 'away') return;
-    learn(tapped || S.hold ? 'opened' : 'returned', lastPing());
+    const rec = S.lockNotes[note == null ? 0 : note];
+    if (rec) learn(note != null || S.cursor - rec.idx <= 12 ? 'opened' : 'returned', rec.alert);
     const from = S.away.from;
     const to = S.cursor;
     S.mode = 'watching';
     S.away = null;
-    S.hold = false;
+    S.near = 0;
+    acc = 0;
     thinkNow();
     if (to > from) { S.windows.push({ from, to }); catchUp(from, to); } else render();
   }
   function restart() {
     closeSheets();
     Object.assign(S, {
-      cursor: OPEN_AT, playing: true, mode: 'watching', away: null, hold: false, lockNotes: [],
+      cursor: OPEN_AT, playing: true, mode: 'watching', away: null, near: 0, lockNotes: [],
       pending: { from: OPEN_FROM, to: OPEN_AT }, catchUp: null, windows: [{ from: OPEN_FROM, to: OPEN_AT }], chat: [],
       used: 0, view: null, lastAway: null, whatif: null, custom: null,
     });
@@ -721,7 +742,23 @@
       ${INFO.credit ? `<p class="fine credit">${esc(INFO.credit)}</p>` : ''}`);
   }
 
-  function renderLock() {
+  // Swiped away, but remembered, so Dip In doesn't say it again.
+  function dismiss(note) {
+    const rec = S.lockNotes[note];
+    if (!rec) return;
+    rec.gone = true;
+    learn('dismissed', rec.alert);
+    render();
+    const back = $('lock-foot').querySelector('[data-action="come-back"]');
+    if (back) back.focus({ preventScroll: true });
+  }
+  function lockScore(s) {
+    if (s.matchOver) return `<b>${esc(s.result)}</b>`;
+    const score = `${esc(name(s.inn))} <b>${s.total}/${s.wkts}</b>`;
+    if (s.inningsOver) return `${score} · Innings break`;
+    return `<i></i>Live · ${score} (${s.overs})${s.inn === 2 ? ` · need <b>${s.need}</b> off <b>${s.ballsLeft}</b>` : ''}`;
+  }
+  function renderLock(s) {
     const lock = $('lock');
     if (S.mode !== 'away') {
       lock.hidden = true;
@@ -734,24 +771,23 @@
     const mins = minutesBetween(S.away.from, S.cursor);
     const balls = S.cursor - S.away.from;
     const ended = S.cursor >= LAST;
-    const notes = S.lockNotes.length
-      ? S.lockNotes.map((r) => `
-          <button type="button" class="note" data-action="come-back">
-            <span class="note-icon">${MARK}</span>
-            <span class="note-top"><span>Dip In</span><span>${clock(B[r.idx])}</span></span>
-            <span class="note-title">${esc(r.alert.title)}${r.alert.tag ? `<em>${r.alert.tag}</em>` : ''}</span>
-            <span class="note-body">${esc(r.alert.body)}</span>
-          </button>`).join('')
-      : '<div class="lock-empty">Nothing worth your time yet. Dip In will ping you when there is.</div>';
-    const foot = S.hold || ended
-      ? `<p class="lock-hold">${ended ? 'The match has finished.' : 'Paused at this alert so you can read it.'}</p>
-         <button type="button" class="btn btn-primary" data-action="come-back">I'm back, catch me up</button>
-         ${ended ? '' : '<button type="button" class="btn btn-ghost" data-action="stay-away">Stay away</button>'}`
-      : '<button type="button" class="btn btn-primary" data-action="come-back">I\'m back, catch me up</button>';
+    const notes = S.lockNotes.map((r, i) => (r.gone ? '' : `
+          <div class="note">
+            <button type="button" class="note-main" data-action="come-back" data-note="${i}">
+              <span class="note-icon">${MARK}</span>
+              <span class="note-top"><span>Dip In</span><span>${clock(B[r.idx])}</span></span>
+              <span class="note-title">${esc(r.alert.title)}${r.alert.tag ? `<em>${r.alert.tag}</em>` : ''}</span>
+              <span class="note-body">${esc(r.alert.body)}</span>
+            </button>
+            <button type="button" class="note-x" data-action="dismiss-note" data-note="${i}" aria-label="Dismiss: ${esc(r.alert.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+          </div>`)).join('')
+      || `<div class="lock-empty">${S.lockNotes.length ? 'Nothing new' : 'Nothing worth your time yet'}. Dip In will ping you when there is.</div>`;
+    const foot = `${ended ? '<p class="lock-end">The match has finished.</p>' : ''}<button type="button" class="btn btn-primary" data-action="come-back">I'm back, catch me up</button>`;
     setHtml('lock-clock', `<b>${clock(d).replace(/ (AM|PM)$/, '')}</b><span>${esc(INFO.dateLabel)}</span>`);
+    setHtml('lock-score', lockScore(s));
     setHtml('lock-status', `Away for <b>${mins} min</b> · ${balls} balls bowled<br>Dip In is following ${esc(name(1))} v ${esc(name(2))} for you${lockPlan(ended)}`);
     setHtml('lock-notes', notes);
-    setHtml('lock-foot', `${foot}<p class="fine">Demo: match time runs fast while you're away.</p>`);
+    setHtml('lock-foot', `${foot}${ended ? '' : '<p class="fine">The match keeps going while you\'re away. In this demo it runs fast, and slower for a few balls after a ping that calls you back.</p>'}`);
   }
 
   // While away: what Dip In is waiting for.
@@ -802,7 +838,7 @@
     renderChart();
     renderAlerts();
     renderFeed();
-    renderLock();
+    renderLock(s);
     renderDemo();
   }
 
@@ -901,8 +937,8 @@
     switch (el.dataset.action) {
       case 'catch-up': if (S.pending) catchUp(S.pending.from, S.pending.to); break;
       case 'step-away': stepAway(); break;
-      case 'come-back': comeBack(el.classList.contains('note')); break;
-      case 'stay-away': learn('dismissed', lastPing()); S.hold = false; render(); break;
+      case 'come-back': comeBack(el.dataset.note); break;
+      case 'dismiss-note': dismiss(el.dataset.note); break;
       case 'open-lab': openSheet('lab'); break;
       case 'leave-pick': S.pick = Number(el.dataset.minutes); S.custom = null; renderIntel(); break;
       case 'whatif': if (stale()) thinkNow(); S.whatif = explore(What.SCENARIOS.find((x) => x.id === el.dataset.id)); renderLab(); break;
