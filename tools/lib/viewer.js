@@ -3,12 +3,14 @@
 // The viewer (an assumption, the same for every system; no real people were
 // tested): has B minutes for the match, accepts at most PINGS call-backs,
 // turns up one minute after a ping, watches for at least MIN_VISIT minutes,
-// and never watches the innings break.
+// and never watches the innings break. Minutes, visits and call-backs are kept
+// by intel/session.js, the same rules the app runs on, with the budget strict.
 //
 // Every system decides after a ball from balls up to that ball only.
 const St = require('../../intel/state.js');
 const Fan = require('../../intel/fan.js');
 const Plan = require('../../intel/plan.js');
+const Session = require('../../intel/session.js');
 const E = require('../../engine.js');
 
 const RULES = { pings: 4, delay: 1, minVisit: 4, budgets: [15, 30, 60] };
@@ -67,6 +69,7 @@ function worth(slots, weights) {
      wicket     a batter on 30 or more is out
      cluster    three wickets inside 15 deliveries
      milestone  a fifty or a hundred
+     late       a four or six in the last five overs of one of those close finishes
      swing      an over that moves the win chance by 15 points or more */
 function moments(m, margin) {
   const B = m.balls;
@@ -90,7 +93,10 @@ function moments(m, margin) {
       if (third != null && i - third <= 14 && i - lastCluster > 14) { out.push({ kind: 'cluster', at: i }); lastCluster = i; }
     }
   });
-  if (close) out.push({ kind: 'finish', at: B.length - 1, from: Math.max(0, B.length - 12) });
+  if (close) {
+    out.push({ kind: 'finish', at: B.length - 1, from: Math.max(0, B.length - 12) });
+    B.forEach((d, i) => { if (d.inn === 2 && d.legalBalls > 90 && (d.runs === 4 || d.runs === 6)) out.push({ kind: 'late', at: i }); });
+  }
   let start = 0;
   for (let i = 1; i <= B.length; i++) {
     if (i === B.length || slotOf(B[i]) !== slotOf(B[start])) {
@@ -99,36 +105,40 @@ function moments(m, margin) {
       start = i;
     }
   }
-  return { list: out, close, oneSided: (margin.runs && margin.runs >= 30) || (margin.wickets && (ballsLeft >= 24 || margin.wickets >= 7)) };
+  // tight: closer still, by 3 runs or fewer or with a ball or none to spare. Down to the last ball.
+  return { list: out, close, tight: (margin.runs && margin.runs <= 3) || (margin.wickets && ballsLeft <= 1), lastBall: close && (ballsLeft === 0 && (margin.wickets || (margin.runs && margin.runs <= 6))), oneSided: (margin.runs && margin.runs >= 30) || (margin.wickets && (ballsLeft >= 24 || margin.wickets >= 7)) };
 }
 
 // ---------- the viewer ----------
 function viewer(budget, opts) {
   const o = Object.assign({}, RULES, opts);
-  return { left: budget, budget, pingsLeft: o.pings, delay: o.delay, minVisit: o.minVisit, watching: false, arrives: null, began: 0, seen: [], pings: [], visits: 0, minutes: 0 };
+  const s = Session.create({ budget, strict: true, minSession: o.minVisit, pings: o.pings, delay: o.delay }, 'away');
+  return {
+    s, budget, seen: [], pings: [], cutShort: 0,
+    get left() { return Session.left(s); }, get watching() { return s.mode === 'watching'; }, get pingsLeft() { return Session.pingsLeft(s); },
+    get minVisit() { return s.rules.minSession; }, get arrives() { return s.arrives; }, get minutes() { return s.spent; }, get visits() { return s.visits; },
+  };
 }
+// The viewer goes. Counted if the visit was shorter than the minimum with minutes still in hand.
+function go(v) { if (!v.watching) return; if (Session.owed(v.s) > 0.01) v.cutShort++; Session.leave(v.s); }
 // Time passes: ball i of match m has just been bowled.
 function pass(v, m, i) {
   const d = m.balls[i];
   const p = i > 0 ? m.balls[i - 1] : null;
-  const sameInn = p && p.inn === d.inn;
-  if (v.watching && !sameInn && p) v.watching = false; // left at the break
-  if (v.watching) {
-    const dt = d.t - p.t;
-    if (dt > v.left + 1e-9) { v.minutes += v.left; v.left = 0; v.watching = false; } else { v.left -= dt; v.minutes += dt; v.seen.push(i); }
-  }
-  if (v.arrives != null && d.t >= v.arrives) { v.arrives = null; if (v.left > 0.5) { v.watching = true; v.began = d.t; v.visits++; } }
+  if (Session.pass(v.s, p, d, true)) v.seen.push(i);
+  if (d.inn === 1 && (d.wkts >= 10 || d.legalBalls >= (d.limits || [120])[0])) Session.leave(v.s); // off at the break
+  if (v.s.arrives != null && d.t >= v.s.arrives) { v.s.arrives = null; if (!Session.usedUp(v.s)) Session.watch(v.s); }
 }
 function call(v, m, i, why) {
-  if (v.watching || v.arrives != null || v.left < 0.5 || v.pingsLeft <= 0) return false;
-  v.pingsLeft--;
+  if (v.watching || v.s.arrives != null || Session.usedUp(v.s) || v.pingsLeft <= 0) return false;
+  v.s.used++;
   v.pings.push({ at: i, why });
-  v.arrives = m.balls[i].t + v.delay;
+  v.s.arrives = m.balls[i].t + v.s.rules.delay;
   return true;
 }
 // Turning up unprompted costs no ping.
-function open(v, m, i) { if (!v.watching && v.left >= 0.5) { v.watching = true; v.began = m.balls[i].t; v.visits++; } }
-const free = (v, m, i) => v.watching && m.balls[i].t - v.began >= v.minVisit - 0.01;
+function open(v) { if (!v.watching && !Session.usedUp(v.s)) Session.watch(v.s, false); }
+const free = (v) => v.watching && Session.owed(v.s) <= 0.01;
 
 // ---------- the systems ----------
 /* Each is (m, i, v, ctx): ball i has been bowled; maybe call the viewer or let
@@ -142,8 +152,8 @@ const SYSTEMS = {
     let k = 0;
     return (mm, i, v) => {
       const t = mm.balls[i].t;
-      if (v.watching && t - v.began >= each) v.watching = false;
-      if (k < starts.length && t >= starts[k]) { k++; open(v, mm, i); }
+      if (v.watching && v.s.sat >= each) Session.leave(v.s);
+      if (k < starts.length && t >= starts[k]) { k++; open(v); }
     };
   },
   // B: an ordinary score app: a ping for every wicket, fifty or hundred and the start of each innings; one over each
@@ -152,7 +162,7 @@ const SYSTEMS = {
     let inn = 0;
     return (m, i, v) => {
       const d = m.balls[i];
-      if (free(v, m, i)) v.watching = false;
+      if (free(v)) go(v);
       let hit = null;
       if (d.inn !== inn) { inn = d.inn; bat = {}; hit = 'start'; }
       const b = bat[d.striker] || 0;
@@ -166,32 +176,36 @@ const SYSTEMS = {
   classic() {
     return (m, i, v) => {
       const d = m.balls[i];
-      if (free(v, m, i) && d.tension < 45) v.watching = false;
+      if (free(v) && d.tension < 45) go(v);
       if (d.alerts.some((a) => a.group === 'tense')) call(v, m, i, 'tense');
     };
   },
   // No app at all, the habit many fans already have: turn up for the last few overs of the chase
   ending(budget, rng, tuned) {
     const overs = tuned.ending[budget];
-    return (m, i, v) => { const d = m.balls[i]; if (d.inn === 2 && legalEnd(d) && d.legalBalls === 120 - overs * 6) open(v, m, i); };
+    let come = false; // at that point or, where an over was miscounted, the first ball after it
+    return (m, i, v) => { const d = m.balls[i]; if (!come && d.inn === 2 && d.legalBalls >= 120 - overs * 6) { come = true; open(v); } };
   },
   // D: tuned rules on the match as it stands, no look ahead: not before an over, and only above a tension
   reactive(budget, rng, tuned) {
     const p = tuned.reactive[budget];
     return (mm, i, v) => {
       const d = mm.balls[i];
-      if (free(v, mm, i) && d.tension < p.leave) v.watching = false;
+      if (free(v) && d.tension < p.leave) go(v);
       if (d.inn === 2 && d.legalBalls >= p.after * 6 && d.tension >= p.start) call(v, mm, i, 'tension');
     };
   },
 };
-// The planner, given a chain per decision (simulated, or the historical one for the ablation).
-function planned(key) {
+/* The planner, given a chain per decision (simulated, or the historical one for
+   the ablation). `how` are its settings, if not the ones the app uses. */
+function planned(key, how) {
   return (m, i, v, ctx) => {
     const c = ctx && ctx[key];
-    if (!c || (v.watching && !free(v, m, i)) || v.arrives != null) return;
-    const p = Plan.decide(c.bundle, c.fan, { budget: v.left, pings: v.pingsLeft, watching: v.watching, minSession: v.minVisit, patience: c.fan.patience, edge: ctx.edge, reserve: ctx.edge.reserve, brief: true }, c.chain);
-    if (v.watching) { if (p.action === 'WAIT') v.watching = false; } else if (p.action === 'NOTIFY_AND_RETURN') call(v, m, i, 'plan');
+    if (!c || v.arrives != null) return;
+    let { chain } = c;
+    if (how && how.prior && key === 'sim') { c.by = c.by || {}; chain = c.by[how.prior] || (c.by[how.prior] = Plan.chainFrom(c.bundle, c.fan, how.prior)); }
+    const p = Plan.decide(c.bundle, c.fan, Object.assign(Session.forPlan(v.s), { patience: c.fan.patience, brief: true }, how), chain);
+    if (v.watching) { if (p.action === 'WAIT') go(v); } else if (p.action === 'NOTIFY_AND_RETURN') call(v, m, i, 'plan');
   };
 }
 // Forecast without the planner: call when a tense phase is likely, stay while it is
@@ -200,23 +214,39 @@ function forecastOnly(heat) {
     const r = ctx && ctx.reach;
     if (r == null) return;
     const d = m.balls[i];
-    if (free(v, m, i) && d.tension < 45 && r < 0.35) v.watching = false;
+    if (free(v) && d.tension < 45 && r < 0.35) go(v);
     if (r >= heat) call(v, m, i, 'forecast');
   };
 }
 
+/* ---------- other yardsticks ----------
+   Joy is our own definition, and the planner is built to collect something like
+   it. So the same viewings are also scored by measures it was not built for:
+     flat      the same value for the fan, but not squared and with nothing extra for a finish
+     noEnding  joy without the bonus for the last ball
+     tension   tension times minutes, nothing personal in it at all */
+function others(slots, weights) {
+  const w = Fan.vector(weights);
+  w[4] = 0; w[5] = 0;
+  const a = new Float64Array(Fan.PARTS.length);
+  return slots.map((x) => (x.n ? Fan.join(w, Fan.amounts(x, a), 8) : 0));
+}
+
 // ---------- scoring one viewing ----------
 // value: joy per minute by over; bonus: for seeing the last ball (both from intel/fan.js)
-function score(m, v, slots, value, mo, bonus) {
+function score(m, v, slots, value, mo, bonus, flatValue) {
   const seen = new Set(v.seen);
   let gain = 0;
+  let flat = 0;
   let tension = 0;
   for (const i of v.seen) {
     const d = m.balls[i];
     const dt = d.t - m.balls[i - 1].t;
     gain += dt * value[slotOf(d)];
+    if (flatValue) flat += dt * flatValue[slotOf(d)];
     tension += dt * d.tension;
   }
+  const noEnding = gain;
   if (seen.has(m.balls.length - 1)) gain += bonus;
   const saw = (x) => (x.from == null ? seen.has(x.at) : seen.has(x.at) && count(seen, x.from, x.at) >= (x.at - x.from + 1) / 2);
   const by = {};
@@ -227,10 +257,10 @@ function score(m, v, slots, value, mo, bonus) {
   for (const p of v.pings) {
     const d = m.balls[p.at];
     const until = (j) => m.balls[j].inn === d.inn && m.balls[j].legalBalls <= d.legalBalls + 30;
-    if (mo.list.some((x) => x.kind !== 'swing' && x.at > p.at && until(x.at))) good++;
+    if (mo.list.some((x) => x.kind !== 'swing' && x.kind !== 'late' && x.at > p.at && until(x.at))) good++;
   }
   if (mo.close && v.pings.length) { const inChase = v.pings.find((p) => m.balls[p.at].inn === 2); if (inChase) lead = m.balls[m.balls.length - 1].legalBalls - m.balls[inChase.at].legalBalls; }
-  return { minutes: v.minutes, gain, tension, pings: v.pings.length, good, visits: v.visits, by, lead, over: v.minutes > v.budget + 1e-6 ? 1 : 0, close: mo.close ? 1 : 0, oneSided: mo.oneSided ? 1 : 0 };
+  return { minutes: v.minutes, gain, flat, noEnding, tension, pings: v.pings.length, good, visits: v.visits, by, lead, over: v.minutes > v.budget + 1e-6 ? 1 : 0, cutShort: v.cutShort, close: mo.close ? 1 : 0, oneSided: mo.oneSided ? 1 : 0 };
 }
 const count = (set, a, b) => { let n = 0; for (let i = a; i <= b; i++) if (set.has(i)) n++; return n; };
 
@@ -259,4 +289,4 @@ function oracle(slots, value, budget, bonus, lastSlot) {
   return V[ix(G, RULES.pings, 0)];
 }
 
-module.exports = { RULES, SLOTS, slotOf, realSlots, worth, endBonus, moments, viewer, pass, SYSTEMS, planned, forecastOnly, score, oracle, legalEnd };
+module.exports = { RULES, SLOTS, slotOf, realSlots, worth, others, endBonus, moments, viewer, pass, call, go, open, SYSTEMS, planned, forecastOnly, score, oracle, legalEnd };

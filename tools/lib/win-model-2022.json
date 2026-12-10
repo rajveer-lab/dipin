@@ -1,5 +1,6 @@
 {
  "note": "tools/calibrate.js <ipl> --test-from 2023: the win model fitted on IPL seasons 2008-2022 only, for tools/backtest.js",
+ "fittedTo": 2022,
  "L0": 163,
  "DEATH": 30,
  "DS": 1,

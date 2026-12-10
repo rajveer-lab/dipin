@@ -1,0 +1,14 @@
+[
+ {"name":"start-15","label":"Lets go sooner when a match fades (starting point), 15 minutes","budget":15,"planner":{"edge":{"start":0.3,"leave":0.1,"back":0.5},"ending":1,"miss":0,"prior":4,"step":1.5,"vary":false,"timed":false}},
+ {"name":"avg-15","label":"Last ball at the end of an average over, 15 minutes","budget":15,"planner":{"vary":false,"timed":false}},
+ {"name":"vary-15","label":"Overs long or short, 15 minutes","budget":15,"planner":{"vary":true,"timed":false}},
+ {"name":"timed-15","label":"Last ball timed from the futures (chosen), 15 minutes","budget":15,"planner":{"vary":false,"timed":true}},
+ {"name":"start-30","label":"Lets go sooner when a match fades (starting point), 30 minutes","budget":30,"planner":{"edge":{"start":0.3,"leave":0.1,"back":0.5},"ending":1,"miss":0,"prior":4,"step":1.5,"vary":false,"timed":false}},
+ {"name":"avg-30","label":"Last ball at the end of an average over, 30 minutes","budget":30,"planner":{"vary":false,"timed":false}},
+ {"name":"vary-30","label":"Overs long or short, 30 minutes","budget":30,"planner":{"vary":true,"timed":false}},
+ {"name":"timed-30","label":"Last ball timed from the futures (chosen), 30 minutes","budget":30,"planner":{"vary":false,"timed":true}},
+ {"name":"start-60","label":"Lets go sooner when a match fades (starting point), 60 minutes","budget":60,"planner":{"edge":{"start":0.3,"leave":0.1,"back":0.5},"ending":1,"miss":0,"prior":4,"step":1.5,"vary":false,"timed":false}},
+ {"name":"avg-60","label":"Last ball at the end of an average over, 60 minutes","budget":60,"planner":{"vary":false,"timed":false}},
+ {"name":"vary-60","label":"Overs long or short, 60 minutes","budget":60,"planner":{"vary":true,"timed":false}},
+ {"name":"timed-60","label":"Last ball timed from the futures (chosen), 60 minutes","budget":60,"planner":{"vary":false,"timed":true}}
+]

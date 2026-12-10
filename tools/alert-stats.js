@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const E = require(process.env.ENGINE ? path.resolve(process.env.ENGINE) : '../engine.js');
 const Cs = require('../adapters/cricsheet.js');
+const { cutShort } = require('./lib/dataset.js');
 const LEVELS = process.env.NO_LEVELS ? null : require('../data/levels.js');
 
 const dirs = process.argv.slice(2);
@@ -21,7 +22,7 @@ for (const dir of dirs) {
     const cs = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
     const i = cs.info;
     const o = i.outcome || {};
-    if (i.match_type !== 'T20' || i.overs !== 20 || o.method || o.result || !o.winner) continue;
+    if (i.match_type !== 'T20' || i.overs !== 20 || o.method || o.result || !o.winner || cutShort(cs)) continue;
     if (cs.innings.filter((x) => !x.super_over && x.overs).length < 2) continue;
     const feed = Cs.toFeed(cs, { levels: LEVELS });
     const m = E.createMatch(feed.info);

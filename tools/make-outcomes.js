@@ -4,6 +4,7 @@
 //   node tools/make-outcomes.js <cricsheet root>          every season -> data/outcomes.js, for the app
 //   node tools/make-outcomes.js <cricsheet root> --eval   matches to 2022 only -> tools/lib/outcomes-2022.json, for the backtest
 //   ... --eval --report     also score it on 2023 against simpler models, and test whether momentum helps
+//   ... --eval --cut 2018   matches to 2018 only -> tools/lib/outcomes-2018.json, for the test on 2019 to 2022
 const fs = require('fs');
 const path = require('path');
 const E = require('../engine.js');
@@ -14,25 +15,26 @@ const Lv = require('./lib/levels.js');
 const args = process.argv.slice(2);
 const EVAL = args.includes('--eval');
 const REPORT = args.includes('--report');
-const roots = args.filter((a) => !a.startsWith('--'));
+const CUT = args.includes('--cut') ? Number(args[args.indexOf('--cut') + 1]) : 2022;
+const roots = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--cut');
 if (!roots.length) { console.error('usage: node tools/make-outcomes.js <cricsheet root> [--eval [--report]]'); process.exit(1); }
-if (EVAL) { const m = require('./lib/win-model-2022.json'); for (const k of Object.keys(E.MODEL)) E.MODEL[k] = m[k]; }
+if (EVAL) { const m = require(`./lib/win-model-${CUT}.json`); for (const k of Object.keys(E.MODEL)) E.MODEL[k] = m[k]; }
 
 const all = D.files(roots).map(D.read);
-const levels = Lv.build(all.map(Lv.summary).filter(Boolean), EVAL ? { until: D.SPLIT.trainTo } : null);
-const until = EVAL ? D.SPLIT.trainTo : '9999';
+const levels = Lv.build(all.map(Lv.summary).filter(Boolean), EVAL ? { until: `${CUT}-12-31` } : null);
+const until = EVAL ? `${CUT}-12-31` : '9999';
 
 /* ---------- deliveries, grouped ----------
    Balls in the same situation share their features, so count outcomes per
    situation instead of keeping two and a half million rows. */
 const MOM = 5; // runs off the last 12 legal balls against what the position expected
-function collect(use, momentum) {
+function collect(use, momentum, skip = D.excluded) {
   const groups = new Map();
   const ex = { wd: {}, nb: {}, bye: {} };
   let balls = 0, matches = 0, runOuts = 0, nsOut = 0, last = '';
   for (const cs of all) {
     const date = cs.info.dates[0];
-    if (!use(date) || D.excluded(cs)) continue;
+    if (!use(date) || skip(cs)) continue;
     matches++;
     if (date > last) last = date;
     const m = D.play(cs, levels);
@@ -171,9 +173,9 @@ const model = {
   nonStrikerOut: +train.nonStrikerOut.toFixed(4),
 };
 if (EVAL) {
-  const out = path.join(__dirname, 'lib', 'outcomes-2022.json');
+  const out = path.join(__dirname, 'lib', `outcomes-${CUT}.json`);
   fs.writeFileSync(out, JSON.stringify(model) + '\n');
-  fs.writeFileSync(path.join(__dirname, 'lib', 'levels-2022.json'), JSON.stringify(levels) + '\n');
+  fs.writeFileSync(path.join(__dirname, 'lib', `levels-${CUT}.json`), JSON.stringify(levels) + '\n');
   console.log(`-> ${path.relative(process.cwd(), out)} (${(fs.statSync(out).size / 1024).toFixed(1)} KB)`);
 } else {
   const out = path.join(__dirname, '..', 'data', 'outcomes.js');
@@ -190,7 +192,7 @@ if (EVAL) {
 
 if (REPORT && EVAL) {
   const isVal = (date) => D.splitOf(date) === 'val';
-  const val = collect(isVal);
+  const val = collect(isVal, false, D.unscored); // scored on full matches only
   const V = design(val.groups);
   const full = loss(V, w);
   // Two simpler models to beat: one set of averages, and averages by innings and over.
@@ -204,7 +206,7 @@ if (REPORT && EVAL) {
   const one = by(() => 'all');
   const overs = by((k) => `${k[0]},${k[1]}`);
   const momTrain = design(collect((date) => date <= until, true).groups, true);
-  const momVal = design(collect(isVal, true).groups, true);
+  const momVal = design(collect(isVal, true, D.unscored).groups, true);
   const momentum = loss(momVal, lbfgs(momTrain, L2));
   // Is it calibrated, class by class?
   const said = new Float64Array(O.K), real = new Float64Array(O.K);

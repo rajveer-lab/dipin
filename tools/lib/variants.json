@@ -1,0 +1,936 @@
+[
+ {
+  "name": "asItWas",
+  "label": "Planner as it was",
+  "final": true,
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 1
+   },
+   "ending": 1,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "calmer",
+  "label": "Lets go sooner when a match fades",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "reserve2x2",
+  "label": "Holds back the last 2 overs x 2 x the chance of a close finish",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false,
+   "finale": {
+    "overs": 2,
+    "alpha": 2
+   }
+  }
+ },
+ {
+  "name": "reserve2xall",
+  "label": "Holds back the last 2 overs outright",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false,
+   "finale": {
+    "overs": 2,
+    "alpha": 1000000000
+   }
+  }
+ },
+ {
+  "name": "reserve3x2",
+  "label": "Holds back the last 3 overs x 2 x the chance of a close finish",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false,
+   "finale": {
+    "overs": 3,
+    "alpha": 2
+   }
+  }
+ },
+ {
+  "name": "reserve3x4",
+  "label": "Holds back the last 3 overs x 4 x the chance of a close finish",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false,
+   "finale": {
+    "overs": 3,
+    "alpha": 4
+   }
+  }
+ },
+ {
+  "name": "reserve3xall",
+  "label": "Holds back the last 3 overs outright",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false,
+   "finale": {
+    "overs": 3,
+    "alpha": 1000000000
+   }
+  }
+ },
+ {
+  "name": "reserve4x4",
+  "label": "Holds back the last 4 overs x 4 x the chance of a close finish",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false,
+   "finale": {
+    "overs": 4,
+    "alpha": 4
+   }
+  }
+ },
+ {
+  "name": "ending2",
+  "label": "Last ball counts 2 times",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 2,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "ending3",
+  "label": "Last ball counts 3 times",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 3,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "ending4",
+  "label": "Last ball counts 4 times",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 4,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "ending6",
+  "label": "Last ball counts 6 times",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 6,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "miss0.5",
+  "label": "Weight 0.5 on moments missed",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 0.5,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "miss1",
+  "label": "Weight 1 on moments missed",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 1,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "miss2",
+  "label": "Weight 2 on moments missed",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 2,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "ending3miss0.5",
+  "label": "Last ball 3 times, moments 0.5",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 3,
+   "miss": 0.5,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "ending3miss1",
+  "label": "Last ball 3 times, moments 1",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 3,
+   "miss": 1,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "ending4miss1",
+  "label": "Last ball 4 times, moments 1",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "ending3miss1.5",
+  "label": "Last ball 3 times, moments 1.5",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 3,
+   "miss": 1.5,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "ending3reserve",
+  "label": "Last ball 3 times, and holds back 3 overs x 4 x the chance",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 3,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false,
+   "finale": {
+    "overs": 3,
+    "alpha": 4
+   }
+  }
+ },
+ {
+  "name": "mix0.25",
+  "label": "25% historical averages",
+  "mix": 0.25,
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "mix0.5",
+  "label": "50% historical averages",
+  "mix": 0.5,
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "mix0.75",
+  "label": "75% historical averages",
+  "mix": 0.75,
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "hybrid",
+  "label": "Half this match, half historical averages",
+  "mix": 0.5,
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 2,
+   "miss": 0,
+   "prior": 4,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "smooth1ending1",
+  "label": "Smoothing 1, last ball once, moments 1",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 1,
+   "prior": 1,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "smooth1ending2",
+  "label": "Smoothing 1, last ball 2 times, moments 1",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 2,
+   "miss": 1,
+   "prior": 1,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "smooth1ending3",
+  "label": "Smoothing 1, last ball 3 times, moments 1",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 3,
+   "miss": 1,
+   "prior": 1,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "smooth1ending4",
+  "label": "Smoothing 1, last ball 4 times, moments 1",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "smooth0.5ending1",
+  "label": "Smoothing 0.5, last ball once, moments 1",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 1,
+   "prior": 0.5,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "smooth0.5ending2",
+  "label": "Smoothing 0.5, last ball 2 times, moments 1",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 2,
+   "miss": 1,
+   "prior": 0.5,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "smooth0.5ending4",
+  "label": "Smoothing 0.5, last ball 4 times, moments 1",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 0.5,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "smooth1",
+  "label": "Smoothing 1 and nothing else",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 1,
+   "miss": 0,
+   "prior": 1,
+   "step": 1.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "step0.75",
+  "label": "Steps of 45 seconds",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.75,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "step0.50",
+  "label": "Steps of 30 seconds",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "step0.33",
+  "label": "Steps of 20 seconds",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "fine2",
+  "label": "Steps of 30 seconds, last ball 2 times",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 2,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "fine3",
+  "label": "Steps of 30 seconds, last ball 3 times",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 3,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "fine6",
+  "label": "Steps of 30 seconds, last ball 6 times",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.1
+   },
+   "ending": 6,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "fineSteady",
+  "label": "Steps of 30 seconds, steadier (0.3 to go)",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "fineSlow",
+  "label": "Steps of 30 seconds, slower to call (0.6)",
+  "how": {
+   "edge": {
+    "start": 0.6,
+    "leave": 0.1
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.5,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "averageOvers",
+  "label": "Last ball at the end of an average over",
+  "final": true,
+  "ablation": true,
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": false,
+   "timed": false
+  }
+ },
+ {
+  "name": "overVary",
+  "label": "Overs long or short",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": true,
+   "timed": false
+  }
+ },
+ {
+  "name": "lastTimed",
+  "label": "Last ball timed from the futures",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": false,
+   "timed": true
+  }
+ },
+ {
+  "name": "both4",
+  "label": "Both of those",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": true,
+   "timed": true
+  }
+ },
+ {
+  "name": "both3",
+  "label": "Both of those, last ball 3 times",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 3,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": true,
+   "timed": true
+  }
+ },
+ {
+  "name": "both2",
+  "label": "Both of those, last ball 2 times",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 2,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": true,
+   "timed": true
+  }
+ },
+ {
+  "name": "both1",
+  "label": "Both of those, last ball once",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 1,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": true,
+   "timed": true
+  }
+ },
+ {
+  "name": "slack5",
+  "label": "Every over taken as 5% longer",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": false,
+   "timed": false,
+   "reserve": 1.05
+  }
+ },
+ {
+  "name": "slack10",
+  "label": "Every over taken as 10% longer",
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": false,
+   "timed": false,
+   "reserve": 1.1
+  }
+ },
+ {
+  "name": "endingOnce",
+  "label": "Last ball counted once, like any yardstick",
+  "final": true,
+  "ablation": true,
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 1,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": false,
+   "timed": true
+  }
+ },
+ {
+  "name": "noMoments",
+  "label": "No weight on moments missed",
+  "final": true,
+  "ablation": true,
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 4,
+   "miss": 0,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": false,
+   "timed": true
+  }
+ },
+ {
+  "name": "heavySmoothing",
+  "label": "The old, heavier smoothing",
+  "final": true,
+  "ablation": true,
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 4,
+   "step": 0.3333333333333333,
+   "vary": false,
+   "timed": true
+  }
+ },
+ {
+  "name": "coarseSteps",
+  "label": "The old steps of 90 seconds",
+  "final": true,
+  "ablation": true,
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 1.5,
+   "vary": false,
+   "timed": true
+  }
+ },
+ {
+  "name": "heldBack",
+  "label": "Minutes held back outright instead of valuing the last ball more",
+  "final": true,
+  "ablation": true,
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 1,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": false,
+   "timed": true,
+   "finale": {
+    "overs": 3,
+    "alpha": 4
+   }
+  }
+ },
+ {
+  "name": "hybridNow",
+  "label": "Half this match, half historical averages",
+  "mix": 0.5,
+  "final": true,
+  "ablation": true,
+  "how": {
+   "edge": {
+    "start": 0.3,
+    "leave": 0.3
+   },
+   "ending": 4,
+   "miss": 1,
+   "prior": 1,
+   "step": 0.3333333333333333,
+   "vary": false,
+   "timed": true
+  }
+ }
+]

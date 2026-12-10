@@ -1,0 +1,76 @@
+[
+ {
+  "name": "asAssumed",
+  "label": "As assumed: comes a minute after a ping, 4 pings"
+ },
+ {
+  "name": "atOnce",
+  "label": "Comes at once",
+  "delay": 0
+ },
+ {
+  "name": "slow",
+  "label": "Takes 5 minutes",
+  "delay": 5
+ },
+ {
+  "name": "verySlow",
+  "label": "Takes 10 minutes",
+  "delay": 10
+ },
+ {
+  "name": "ignores3",
+  "label": "Ignores 3 pings in 10",
+  "ignore": 0.3
+ },
+ {
+  "name": "ignores6",
+  "label": "Ignores 6 pings in 10",
+  "ignore": 0.6
+ },
+ {
+  "name": "longVisits",
+  "label": "Stays at least 12 minutes",
+  "minVisit": 12
+ },
+ {
+  "name": "two",
+  "label": "At most 2 pings",
+  "pings": 2
+ },
+ {
+  "name": "six",
+  "label": "At most 6 pings, as the app starts",
+  "pings": 6
+ },
+ {
+  "name": "twenty",
+  "label": "At most 20 pings",
+  "pings": 20
+ },
+ {
+  "name": "batting",
+  "label": "Batting enthusiast",
+  "profile": "batting"
+ },
+ {
+  "name": "bowling",
+  "label": "Bowling enthusiast",
+  "profile": "bowling"
+ },
+ {
+  "name": "closefinish",
+  "label": "Close-finish fan",
+  "profile": "closefinish"
+ },
+ {
+  "name": "loyalist",
+  "label": "Team loyalist",
+  "profile": "loyalist"
+ },
+ {
+  "name": "quiet",
+  "label": "Low-interruption viewer",
+  "profile": "quiet"
+ }
+]

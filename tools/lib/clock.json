@@ -1,0 +1,16 @@
+{
+ "what": "the chance of missing something on the fresh matches while the simulator left out the change of ends between overs, until December 2026",
+ "forecasts": 112254,
+ "gap": {
+  "3": 0.0188,
+  "5": 0.0146,
+  "10": 0.0079,
+  "15": 0.0069
+ },
+ "eg": {
+  "minutes": 3,
+  "forecasts": 3075,
+  "said": 0.3453,
+  "happened": 0.2533
+ }
+}

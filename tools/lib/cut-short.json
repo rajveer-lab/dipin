@@ -1,0 +1,29 @@
+{
+ "what": "matches cut to the same shorter length for both sides, scored as 20-over matches until December 2026",
+ "fresh": {
+  "matches": 86,
+  "of": 3122,
+  "joy": {
+   "15": {
+    "app": 3.9622,
+    "ending": 4.2616
+   },
+   "30": {
+    "app": 6.5594,
+    "ending": 6.693
+   },
+   "60": {
+    "app": 11.0876,
+    "ending": 11.4575
+   }
+  }
+ },
+ "tuning": {
+  "matches": 20,
+  "of": 1147
+ },
+ "models": {
+  "with": 1.61187,
+  "without": 1.61215
+ }
+}

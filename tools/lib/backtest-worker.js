@@ -1,21 +1,25 @@
 // One thread of tools/backtest.js. Plays each match it is given ball by ball,
-// as live, with models fitted on matches up to 2022 only, and returns small
-// per-match records for the main thread to add up.
+// as live, with models fitted on earlier matches only (to the end of the year
+// in opts.cut, 2022 unless told otherwise), and returns small per-match records
+// for the main thread to add up.
 const { parentPort, workerData } = require('worker_threads');
+const CUT = (workerData.opts && workerData.opts.cut) || 2022;
 const E = require('../../engine.js');
-for (const [k, v] of Object.entries(require('./win-model-2022.json'))) if (k in E.MODEL) E.MODEL[k] = v;
+for (const [k, v] of Object.entries(require(`./win-model-${CUT}.json`))) if (k in E.MODEL) E.MODEL[k] = v;
 const O = require('../../intel/outcomes.js');
-O.use(require('./outcomes-2022.json'));
+O.use(require(`./outcomes-${CUT}.json`));
 const St = require('../../intel/state.js');
 const Sim = require('../../intel/simulate.js');
 const Fc = require('../../intel/forecast.js');
 const Risk = require('../../intel/risk.js');
 const Fan = require('../../intel/fan.js');
 const Plan = require('../../intel/plan.js');
+const Session = require('../../intel/session.js');
 const Notify = require('../../intel/notify.js');
+const Brain = require('../../intel/brain.js');
 const D = require('./dataset.js');
 const V = require('./viewer.js');
-const LEVELS = require('./levels-2022.json');
+const LEVELS = require(`./levels-${CUT}.json`);
 
 const HORIZONS = [6, 12, 18];
 const ABSENCES = [3, 5, 10, 15];
@@ -50,10 +54,12 @@ function truth(m, i) {
 }
 
 // ---------- 1. training matches: the averages a system without simulation would use ----------
+const HISTORY = ['n', 'reward', 'minutes', 'minutes2', 'val', 'bonus', 'endAt', 'endAt2']; // as in Plan.chainFrom
 function prepare(files) {
   const X = Plan.XT;
   const size = 40 * X;
-  const c = { n: new Array(size).fill(0), reward: new Array(size).fill(0), minutes: new Array(size).fill(0), val: new Array(size).fill(0), bonus: new Array(size).fill(0), go: new Array(size * (X + 1)).fill(0), jump: new Array(size * (X + 1)).fill(0) };
+  const c = { go: new Array(size * (X + 1)).fill(0), jump: new Array(size * (X + 1)).fill(0) };
+  for (const k of HISTORY) c[k] = new Array(size).fill(0);
   const ref = {}; // "slot|bin" at the end of an over: how often each thing followed
   let matches = 0;
   for (const f of files) {
@@ -69,9 +75,15 @@ function prepare(files) {
       const i = s * X + Plan.tensionBin(x.open);
       c.n[i]++;
       c.minutes[i] += x.minutes;
+      c.minutes2[i] += x.minutes * x.minutes;
       c.reward[i] += x.minutes * (value[s] - Plan.COST.minute);
       c.val[i] += value[s];
-      if (s === V.slotOf(m.balls[m.balls.length - 1])) c.bonus[i] += V.endBonus(m, slots, Fan.weights(casual));
+      if (s === V.slotOf(m.balls[m.balls.length - 1])) {
+        const b = V.endBonus(m, slots, Fan.weights(casual));
+        c.bonus[i] += b;
+        c.endAt[i] += b * x.minutes;
+        c.endAt2[i] += b * x.minutes * x.minutes;
+      }
       if (s + 1 < 40 && slots[s + 1].n) c.go[i * (X + 1) + Plan.tensionBin(slots[s + 1].open)]++;
       else if (s < 19 && slots[20].n) c.jump[i * (X + 1) + Plan.tensionBin(slots[20].open)]++;
       else c.go[i * (X + 1) + X]++;
@@ -93,7 +105,6 @@ function prepare(files) {
 const net = (s) => s.gain - Plan.COST.minute * s.minutes - Plan.pingCost(casual.patience) * s.pings;
 function tune(files, o) {
   const R = {}; // reactive rules
-  const P = {}; // planner's reluctance to switch
   const H = {}; // forecast-only trigger
   const N = {}; // how many overs of the ending to watch
   let matches = 0;
@@ -108,7 +119,6 @@ function tune(files, o) {
       }
       for (let overs = Math.max(1, Math.floor(b / 6)); overs <= Math.min(20, Math.ceil(b / 4)); overs++) runs.push({ at: N, key: `${b}|${overs}`, v: V.viewer(b), go: V.SYSTEMS.ending(b, null, { ending: { [b]: overs } }) });
       for (const heat of [0.3, 0.45, 0.6, 0.75]) runs.push({ at: H, key: `${b}|${heat}`, v: V.viewer(b), go: V.forecastOnly(heat) });
-      for (const start of [0.05, 0.3, 0.6]) for (const leave of [0.25, 1]) for (const reserve of [0.9, 1, 1.1]) runs.push({ at: P, key: `${b}|${start}|${leave}|${reserve}`, v: V.viewer(b), go: V.planned('sim'), edge: { start, leave, reserve } });
     }
     const m = follow(cs, f, o, runs, { plan: true });
     const slots = V.realSlots(m);
@@ -117,7 +127,7 @@ function tune(files, o) {
     const bonus = V.endBonus(m, slots, Fan.weights(casual));
     for (const r of runs) r.at[r.key] = (r.at[r.key] || 0) + net(V.score(m, r.v, slots, value, mo, bonus));
   }
-  return { matches, R, P, H, N };
+  return { matches, R, H, N };
 }
 
 /* Plays a match live and lets every viewer in `runs` react after each ball.
@@ -139,6 +149,7 @@ function follow(cs, f, o, runs, use, each) {
       const simMs = performance.now() - t0;
       ctx = { reach: Fc.forecast(bundle).horizons[2].reach };
       ctx.sim = { bundle, fan: casual, chain: Plan.chainFrom(bundle, casual) };
+      if (use.mix) for (const w of use.mix) ctx[`mix${w}`] = { bundle, fan: casual, chain: blend(ctx.sim.chain, o.fixed, w) };
       if (use.ablate) {
         ctx.fixed = { bundle, fan: casual, chain: Object.assign({}, o.fixed, { from: bundle.slot.from, fav: false, X: Plan.XT }) };
         ctx.blind = { bundle, fan: blind, chain: Plan.chainFrom(bundle, blind) };
@@ -146,8 +157,114 @@ function follow(cs, f, o, runs, use, each) {
       }
       if (each) each(m, i, st, bundle, simMs);
     }
-    for (const r of runs) { if (ctx) ctx.edge = r.edge || o.edge; r.go(m, i, r.v, ctx); }
+    for (const r of runs) r.go(m, i, r.v, ctx);
   });
+}
+
+// Part this match's own futures, part what history says about such overs.
+function blend(a, h, w) {
+  const out = Object.assign({}, a);
+  const parts = ['reward', 'minutes', 'minutes2', 'val', 'bonus', 'endAt', 'endAt2'];
+  for (const k of parts.concat('go', 'jump')) { out[k] = new Float64Array(a[k].length); for (let j = 0; j < out[k].length; j++) out[k][j] = (1 - w) * a[k][j] + w * h[k][j]; }
+  for (let c = 0; c < a.minutes.length; c++) if (!a.minutes[c] || !h.minutes[c]) { // an over only one of them knows
+    for (const k of parts) out[k][c] = a[k][c];
+    for (let y = 0; y <= a.X; y++) for (const k of ['go', 'jump']) out[k][c * (a.X + 1) + y] = a[k][c * (a.X + 1) + y];
+  }
+  // a part-over now in progress is this match's alone
+  for (let x = 0; x < a.X; x++) { const c = a.from * a.X + x; for (const k of parts) out[k][c] = a[k][c]; }
+  return out;
+}
+
+// ---------- 2b. the same tuning matches: planner variants, side by side ----------
+function study(files, o) {
+  const out = [];
+  for (const f of files) {
+    const cs = D.read(f);
+    if (D.excluded(cs)) continue;
+    const runs = [];
+    for (const b of V.RULES.budgets) {
+      for (const x of o.variants) runs.push({ name: x.name, b, v: V.viewer(b), go: V.planned(x.mix ? `mix${x.mix}` : x.history ? 'fixed' : 'sim', x.how) });
+      runs.push({ name: 'ending', b, v: V.viewer(b), go: V.SYSTEMS.ending(b, null, o.tuned) });
+    }
+    const m = follow(cs, f, o, runs, { plan: true, ablate: o.variants.some((x) => x.history), mix: [...new Set(o.variants.map((x) => x.mix).filter(Boolean))] });
+    const mo = V.moments(m, marginOf(cs));
+    const slots = V.realSlots(m);
+    const value = V.worth(slots, Fan.weights(casual));
+    const bonus = V.endBonus(m, slots, Fan.weights(casual));
+    const row = { date: cs.info.dates[0], close: mo.close ? 1 : 0, sys: {} };
+    for (const r of runs) {
+      const s = V.score(m, r.v, slots, value, mo, bonus);
+      const card = ['finish', 'wicket', 'cluster', 'milestone'].reduce((a, k) => (s.by[k] ? [a[0] + s.by[k][0], a[1] + s.by[k][1]] : a), [0, 0]);
+      row.sys[`${r.name}|${r.b}`] = [s.gain, net(s), s.minutes, s.by.finish ? s.by.finish[0] : 0, card[0], card[1], s.pings, s.good, s.over, s.cutShort].map((v) => +v.toFixed(4));
+    }
+    out.push(row);
+    parentPort.postMessage({ tick: 1 });
+  }
+  return out;
+}
+
+// ---------- the app itself, with someone at the other end ----------
+/* Not the planner on its own but everything the app does with a ball:
+   Brain.react, the same function app.js calls, at the number of futures it uses
+   while the fan is away, with its notification filter and its default pings
+   switched on. The fan comes when called (after `delay` minutes, or not at all
+   with chance `ignore`), and goes when the plan says they can. */
+const APP_GROUPS = { tense: true, wickets: true, overs: false, breaks: true };
+function appFan(budget, how) {
+  const h = Object.assign({ name: 'app', delay: V.RULES.delay, ignore: 0, pings: V.RULES.pings, minVisit: V.RULES.minVisit, profile: 'casual' }, how);
+  const v = V.viewer(budget, { pings: h.pings, minVisit: h.minVisit });
+  return { h, b: budget, v, fan: Fan.create(h.profile), notifier: Notify.create({ limit: h.pings }), news: 0, calls: 0, ignored: 0 };
+}
+function appBall(a, m, i, st, bundle, rng) {
+  const { v, h, fan } = a;
+  const c = { session: v.s, notifier: a.notifier, fan, tolerance: Risk.TOLERANCE, runs: bundle.runs, groups: APP_GROUPS, planner: h.planner };
+  c.view = Object.assign({ idx: i, st, bundle, fan }, Brain.read(bundle, Object.assign({}, Brain.SETTINGS, Brain.settingsOf(c)), fan));
+  const away = !v.watching;
+  const { sent } = Brain.react(m, i, c);
+  if (away && sent && !sent.always) {
+    if (sent.role === 'info') a.news++;
+    else {
+      a.calls++;
+      v.pings.push({ at: i, why: sent.kind });
+      if (rng() < h.ignore) a.ignored++;
+      else if (v.s.arrives == null) v.s.arrives = m.balls[i].t + h.delay;
+    }
+  }
+  if (v.watching && c.view.plan && c.view.plan.action === 'WAIT') V.go(v);
+}
+function appMatch(cs, f, o, list) {
+  const rng = E.rngFrom(seedFor(f) ^ 0x2f6e2b1);
+  return D.play(cs, LEVELS, (mm, i) => {
+    for (const a of list) V.pass(a.v, mm, i);
+    const d = mm.balls[i];
+    if (d.inn === 2 && (d.total >= d.target || d.wkts >= 10 || d.legalBalls >= d.limits[1])) return;
+    const st = St.at(mm, i);
+    const bundle = Sim.run(st, { runs: o.appRuns || Brain.AWAY_RUNS, seed: seedFor(f) + i });
+    for (const a of list) appBall(a, mm, i, st, bundle, rng);
+  });
+}
+const appScore = (a, m, slots, value, mo, bonus, flat) => Object.assign(V.score(m, a.v, slots, value, mo, bonus, flat), { news: a.news, calls: a.calls, ignored: a.ignored, interruptions: Notify.used(a.notifier), limit: a.h.pings });
+
+// Different people, same app: how much does it lean on the fan doing as assumed?
+function people(files, o) {
+  const out = [];
+  for (const f of files) {
+    const cs = D.read(f);
+    if (D.excluded(cs)) continue;
+    const list = o.people.map((h) => appFan(h.budget || 30, h));
+    const m = appMatch(cs, f, o, list);
+    const mo = V.moments(m, marginOf(cs));
+    const slots = V.realSlots(m);
+    const row = { close: mo.close ? 1 : 0, oneSided: mo.oneSided ? 1 : 0, sys: {} };
+    for (const a of list) {
+      const w = Fan.weights(a.fan);
+      const s = appScore(a, m, slots, V.worth(slots, w), mo, V.endBonus(m, slots, w));
+      row.sys[a.h.name] = { gain: s.gain, minutes: s.minutes, finish: s.by.finish ? s.by.finish[0] : 0, calls: s.calls, news: s.news, good: s.good, over: s.over, cutShort: s.cutShort, past: s.interruptions > s.limit ? 1 : 0 };
+    }
+    out.push(row);
+    parentPort.postMessage({ tick: 1 });
+  }
+  return out;
 }
 
 // ---------- 3. test matches ----------
@@ -161,8 +278,9 @@ function test(files, o) {
     for (const b of V.RULES.budgets) {
       for (const s of ['random', 'conventional', 'ending', 'classic', 'reactive']) runs.push({ name: s, b, v: V.viewer(b), go: V.SYSTEMS[s](b, rng, o.tuned) });
       runs.push({ name: 'planned', b, v: V.viewer(b), go: V.planned('sim') });
+      runs.push({ name: 'noSimulation', b, v: V.viewer(b), go: V.planned('fixed', { ending: 1, miss: 0 }) });
+      for (const x of o.variants || []) if (b === 30 || !x.ablation) runs.push({ name: x.name, b, v: V.viewer(b), go: V.planned(x.mix ? `mix${x.mix}` : 'sim', x.how) });
       if (b === 30) {
-        runs.push({ name: 'noSimulation', b, v: V.viewer(b), go: V.planned('fixed') });
         runs.push({ name: 'noPlanner', b, v: V.viewer(b), go: V.forecastOnly(o.tuned.heat[b]) });
         runs.push({ name: 'noTension', b, v: V.viewer(b), go: V.planned('blind') });
         for (const p of PROFILES) runs.push({ name: `as:${p}`, b, v: V.viewer(b), go: V.planned(p) });
@@ -170,24 +288,25 @@ function test(files, o) {
     }
     const says = []; // forecasts at the end of each over, to check later
     const times = [];
-    const m = follow(cs, f, o, runs, { plan: true, ablate: true }, (mm, i, st, bundle, ms) => {
+    const m = follow(cs, f, o, runs, { plan: true, ablate: true, mix: [...new Set((o.variants || []).map((x) => x.mix).filter(Boolean))] }, (mm, i, st, bundle, ms) => {
       times.push(ms);
       if (!V.legalEnd(mm.balls[i])) return;
       const fc = Fc.forecast(bundle);
       const r = Risk.assess(bundle, { choices: ABSENCES });
       says.push({ i, reach: fc.horizons.map((h) => h.reach), miss: r.options.map((x) => x.risk), by: r.options[2].by, low: fc.horizons[2].low, high: fc.horizons[2].high,
-        safe: [0.05, 0.15, 0.35].map((q) => Math.min(30, r.times[Math.floor(q * r.times.length)] - 0.01)), win: bundle.rawWin, wp: st.wp, inn: st.inn });
+        safe: [0.05, 0.15, 0.35].map((q) => Math.min(30, r.times[Math.floor(q * r.times.length)] - 0.01)), win: bundle.rawWin, wp: st.wp, inn: st.inn, close: fc.closeFinish.chance, closeRaw: fc.closeFinish.inFutures, end: [r.safe.untilEnd ? 1 : 0, r.whole.risk] });
     });
     const mo = V.moments(m, marginOf(cs));
     const slots = V.realSlots(m);
     const value = V.worth(slots, Fan.weights(casual));
     const bonus = V.endBonus(m, slots, Fan.weights(casual));
     const last = m.balls[m.balls.length - 1];
-    const res = { file: f, date: cs.info.dates[0], gender: cs.info.gender, balls: m.balls.length, length: last.t, close: mo.close ? 1 : 0, oneSided: mo.oneSided ? 1 : 0, chaseWon: m.result.winner === m.chase ? 1 : 0, best: {}, sys: {}, total: {}, simMs: times };
+    const res = { file: f, date: cs.info.dates[0], gender: cs.info.gender, balls: m.balls.length, length: last.t, close: mo.close ? 1 : 0, tight: mo.tight ? 1 : 0, lastBall: mo.lastBall ? 1 : 0, oneSided: mo.oneSided ? 1 : 0, chaseWon: m.result.winner === m.chase ? 1 : 0, best: {}, sys: {}, total: {}, simMs: times };
     for (const x of mo.list) res.total[x.kind] = (res.total[x.kind] || 0) + 1;
     for (const b of V.RULES.budgets) res.best[b] = V.oracle(slots, value, b, bonus, V.slotOf(last));
+    const flat = V.others(slots, Fan.weights(casual));
     for (const r of runs) {
-      const s = V.score(m, r.v, slots, value, mo, bonus);
+      const s = V.score(m, r.v, slots, value, mo, bonus, flat);
       s.net = net(s);
       // How the plan would have served each kind of fan, with and without knowing who they are.
       if (r.b === 30 && (r.name === 'planned' || r.name.startsWith('as:'))) {
@@ -199,6 +318,12 @@ function test(files, o) {
         }
       }
       (res.sys[r.b] || (res.sys[r.b] = {}))[r.name] = s;
+    }
+    if (o.app && (o.app === 1 || seedFor(f.split(/[\\/]/).pop()) % o.app === 0)) {
+      const list = V.RULES.budgets.map((b) => appFan(b));
+      appMatch(cs, f, o, list);
+      for (const a of list) { const s = appScore(a, m, slots, value, mo, bonus, flat); s.net = net(s); res.sys[a.b].app = s; }
+      res.app = 1;
     }
     // Score the forecasts against what followed.
     res.fc = [];
@@ -212,11 +337,13 @@ function test(files, o) {
       let sum = 0;
       let k = 0;
       for (let j = s.i + 1; j < m.balls.length && k < 18; j++) if (m.balls[j].legal) { sum += m.balls[j].tension; k++; }
+      const ahead = Math.min(18, d.inn === 1 ? 18 : 120 - d.legalBalls); // the balls the forecast covers; after the match ends they count as 0, as they do in it
       res.fc.push({
         inn: s.inn, reach: s.reach, reachY: t.reach, reachB: HORIZONS.map((_, q) => base(g ? g.reach : [], q)),
         miss: s.miss, missY: t.miss, missB: ABSENCES.map((_, q) => base(g ? g.miss : [], q)),
         kinds: St.EVENTS.map((e) => [s.by[e], t.by[e] <= 10 ? 1 : 0]),
-        inBand: k === 18 ? (sum / 18 >= s.low - 0.5 && sum / 18 <= s.high + 0.5 ? 1 : 0) : null,
+        inBand: sum / ahead >= s.low - 0.5 && sum / ahead <= s.high + 0.5 ? 1 : 0,
+        close: s.close, closeRaw: s.closeRaw, closeY: mo.close ? 1 : 0, end: s.end,
         safe: s.safe, first: t.first, tension: d.tension, left: last.t - d.t, win: s.win, wp: s.wp,
       });
     }
@@ -244,7 +371,7 @@ function pings(cs, f, o) {
   const mo = V.moments(m, marginOf(cs));
   const after = (i, legal) => { let j = i; while (j + 1 < B.length && B[j + 1].inn === B[i].inn && B[j + 1].legalBalls <= B[i].legalBalls + legal) j++; return j; };
   const tenseWithin = (i, legal) => { const e = after(i, legal); for (let j = i; j <= e; j++) if (B[j].tension >= 70) return j; return -1; };
-  const moment = (i) => { const e = after(i, 30); return mo.list.some((x) => x.kind !== 'swing' && x.at > i && x.at <= e) ? 1 : 0; };
+  const moment = (i) => { const e = after(i, 30); return mo.list.some((x) => x.kind !== 'swing' && x.kind !== 'late' && x.at > i && x.at <= e) ? 1 : 0; };
   const sent = n.history.filter((h) => !h.always);
   const heat = sent.filter((h) => h.kind === 'heating').map((h) => { const j = tenseWithin(h.idx, Notify.RULES.ahead); return { hit: j >= 0 ? 1 : 0, lead: j >= 0 ? B[j].legalBalls - B[h.idx].legalBalls : null }; });
   const firstIn = (list) => { const k = list.find((i) => B[i].inn === 2); return k == null ? null : B[B.length - 1].legalBalls - B[k].legalBalls; };
@@ -256,4 +383,4 @@ function pings(cs, f, o) {
 }
 
 const { mode, files, opts } = workerData;
-parentPort.postMessage({ result: { prepare, tune, test }[mode](files, opts) });
+parentPort.postMessage({ result: { prepare, tune, study, test, people }[mode](files, opts) });

@@ -1,0 +1,68 @@
+{
+ "files": 12308,
+ "sha256": "f27fa3989869cdba1e77f23d85936d32f9bde976798d486a1ee63bf0abe4f0e2",
+ "groups": {
+  "2023": {
+   "used": 1147,
+   "from": "2023-01-01",
+   "to": "2023-12-31",
+   "women": 343,
+   "left": {
+    "tied": 9,
+    "no result": 22,
+    "rain rule or awarded": 44
+   },
+   "competitions": 112,
+   "cutShort": 20
+  },
+  "to 2018": {
+   "used": 2860,
+   "from": "2005-02-17",
+   "to": "2018-12-31",
+   "women": 393,
+   "left": {
+    "no result": 47,
+    "rain rule or awarded": 116,
+    "tied": 30,
+    "not 20 overs a side": 1
+   },
+   "competitions": 176,
+   "cutShort": 52
+  },
+  "2019 to 2022": {
+   "used": 3122,
+   "from": "2019-01-01",
+   "to": "2022-12-31",
+   "women": 757,
+   "left": {
+    "tied": 44,
+    "rain rule or awarded": 127,
+    "no result": 78,
+    "not 20 overs a side": 6
+   },
+   "competitions": 234,
+   "cutShort": 86
+  },
+  "2024 on": {
+   "used": 4371,
+   "from": "2024-01-01",
+   "to": "2026-12-04",
+   "women": 1398,
+   "left": {
+    "rain rule or awarded": 145,
+    "no result": 89,
+    "tied": 39,
+    "not 20 overs a side": 11
+   },
+   "competitions": 404,
+   "cutShort": 102
+  }
+ },
+ "twins": 0,
+ "seasonsOverlapping": {
+  "matches": 47,
+  "of": 10957,
+  "mostRuns": 2.06
+ },
+ "rules": "Completed 20-over men's and women's T20s with a winner. Left out: no result, rain rule or awarded, tied, other lengths."
+}

@@ -1,0 +1,66 @@
+[
+ {
+  "when": "2026-12-07",
+  "matches": 3036,
+  "appMatches": 1022,
+  "found": "The planner counted the minutes left in steps of 90 seconds, too coarse to tell whether the fan would still be there for the last ball. The steps were made finer and the advice a little steadier.",
+  "at": {
+   "15": {
+    "finish": 0.9005,
+    "joy": 4.025,
+    "app": {
+     "finish": 0.8915,
+     "joy": 4.285
+    }
+   },
+   "30": {
+    "finish": 0.956,
+    "joy": 6.541,
+    "app": {
+     "finish": 0.9387,
+     "joy": 6.935
+    }
+   },
+   "60": {
+    "finish": 0.9543,
+    "joy": 11.06,
+    "app": {
+     "finish": 0.9387,
+     "joy": 11.536
+    }
+   }
+  }
+ },
+ {
+  "when": "2026-12-07",
+  "matches": 3036,
+  "appMatches": 1022,
+  "found": "The whole app saw fewer close finishes than its planner, which it had not before (88% against 93% on the same matches, with 30 minutes). Two faults were behind it. Less than a minute left counted as used up even for a fan who was watching, so they were sent away, sometimes with one ball to go. And the planner was too sure of when the last ball would come, which the coarse steps had been hiding, so it called fans back with no minutes to spare.",
+  "at": {
+   "15": {
+    "finish": 0.9005,
+    "joy": 4.032,
+    "app": {
+     "finish": 0.8868,
+     "joy": 4.291
+    }
+   },
+   "30": {
+    "finish": 0.9429,
+    "joy": 6.587,
+    "app": {
+     "finish": 0.8821,
+     "joy": 6.957
+    }
+   },
+   "60": {
+    "finish": 0.9494,
+    "joy": 11.111,
+    "app": {
+     "finish": 0.934,
+     "joy": 11.597
+    }
+   }
+  }
+ }
+]

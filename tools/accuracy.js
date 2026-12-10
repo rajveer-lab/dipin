@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const E = require(process.env.ENGINE ? path.resolve(process.env.ENGINE) : '../engine.js');
 const Cs = require('../adapters/cricsheet.js');
+const { cutShort } = require('./lib/dataset.js');
 
 const args = process.argv.slice(2);
 const IN_SEASON = args.includes('--in-season') ? Number(args[args.indexOf('--in-season') + 1]) : null;
@@ -70,7 +71,7 @@ for (const dir of dirs) {
       return { total: r, states };
     });
     const c = comps[name] || (comps[name] = { matches: [] });
-    c.matches.push({ season: comp.season, date: i.dates[0], inns, chaseWon: o.winner === reg[1].team, target: inns[0].total + 1 });
+    c.matches.push({ season: comp.season, date: i.dates[0], inns, chaseWon: o.winner === reg[1].team, target: inns[0].total + 1, short: cutShort(cs) });
   }
 }
 
@@ -107,12 +108,13 @@ for (const [name, c] of Object.entries(comps)) {
     if (IN_SEASON != null && L != null) L = (L * IN_SEASON + now.t) / (IN_SEASON + now.n);
     now.n++; now.t += m.inns[0].total;
     if (L == null) continue; // first season: no level known yet
-    used++;
     const y = m.chaseWon ? 1 : 0;
     if (EDGE && edgeOf[m.season] == null) edgeOf[m.season] = fitEdge(history.filter((h) => h.season < m.season));
     const shift = EDGE ? edgeOf[m.season] : 0;
     const chaseStates = m.inns[1].states.filter((st) => st.w < 10 && st.legal < 120 && st.r < m.target);
     for (const st of chaseStates) history.push({ season: m.season, y, w: 1 / chaseStates.length, p: E.chaseWinChance(2, st.r, st.w, st.legal, m.target, L) });
+    if (m.short) continue; // counts towards the level and the edge, as in data/levels.js, but not scored by a 20-over clock
+    used++;
     for (const [inn, st] of m.inns.flatMap((x, k) => x.states.map((s) => [k + 1, s]))) {
       if (st.w >= 10 || st.legal >= 120 || (inn === 2 && st.r >= m.target)) continue;
       const p0 = E.chaseWinChance(inn, st.r, st.w, st.legal, m.target, L);

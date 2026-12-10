@@ -1,7 +1,7 @@
 // Reads Cricsheet folders for training and backtesting, split by date:
 //   train  matches up to 31 December 2022    everything is fitted here
 //   val    2023                              thresholds are chosen here
-//   test   2024 onwards                      scored once, never tuned on
+//   test   2024 onwards                      scored, never tuned on (backtest.js says how often)
 const fs = require('fs');
 const path = require('path');
 const E = require('../../engine.js');
@@ -32,7 +32,19 @@ function files(args) {
 }
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
-// Why a match is left out of training and evaluation, or null if it is used.
+/* Rain that takes the same overs off both sides before they start needs no rain
+   rule, and the file still says 20 overs. What gives it away is the target or,
+   with none given, a first innings that stopped early with wickets in hand. */
+function cutShort(cs) {
+  const [a, b] = cs.innings.filter((x) => !x.super_over && x.overs);
+  if (!a || !b) return false;
+  if (b.target && b.target.overs != null) return Number(b.target.overs) < cs.info.overs;
+  const balls = a.overs.flatMap((o) => o.deliveries);
+  const legal = balls.filter((d) => !(d.extras && (d.extras.wides || d.extras.noballs))).length;
+  const out = balls.reduce((n, d) => n + (d.wickets || []).length, 0);
+  return legal < 6 * (cs.info.overs - 1) && out < 9;
+}
+// Why a match is left out of training, or null if it is used.
 function excluded(cs) {
   const i = cs.info;
   const o = i.outcome || {};
@@ -47,6 +59,12 @@ function excluded(cs) {
   return null;
 }
 
+/* Why a match is not tuned on or scored. The rivals go by the over and turn up
+   late for a short match, or never, and "with 4 balls to spare" is counted from
+   120, so scoring one would flatter Dip In. The models still learn from them:
+   fitted without, they did very slightly worse on 2023 (docs/RESULTS.md). */
+const unscored = (cs) => excluded(cs) || (cutShort(cs) ? 'cut short, the same for both sides' : null);
+
 // The whole match through the engine, ball by ball. `on` sees each ball as it
 // lands, when the engine knows nothing later.
 function play(cs, levels, on) {
@@ -60,4 +78,4 @@ function play(cs, levels, on) {
   return m;
 }
 
-module.exports = { SPLIT, splitOf, folders, files, read, excluded, play };
+module.exports = { SPLIT, splitOf, folders, files, read, cutShort, excluded, unscored, play };

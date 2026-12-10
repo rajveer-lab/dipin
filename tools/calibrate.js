@@ -17,6 +17,7 @@ const path = require('path');
 
 //   --test-from Y   hold out seasons Y and later for testing (default 2024)
 //   --final         fit on every season, for the numbers that go in engine.js
+//   --save          also write it to tools/lib/win-model-<Y-1>.json, for tools/backtest.js
 //   --ds X          fix how much death overs follow the level (else chosen on Y-1)
 const dir = process.argv[2];
 if (!dir) { console.error('usage: node tools/calibrate.js <cricsheet json folder> [--test-from 2024 | --final] [--ds 0.5]'); process.exit(1); }
@@ -226,6 +227,11 @@ const FIRST = fitLogistic(firstTrain, (r) => zFirst(r.st, r.L));
 
 const model = { L0, DEATH, DS, K, F: F_W, S: [S1, SP], CHASE, FIRST, levels: Object.fromEntries(seasons.map((s) => [s, Math.round(level[s].avg)])) };
 console.log('\nfitted model:\n' + JSON.stringify(model));
+if (process.argv.includes('--save') && !FINAL) {
+  const past = seasons.filter((s) => s < TEST_FROM);
+  const last = past[past.length - 1];
+  fs.writeFileSync(path.join(__dirname, 'lib', `win-model-${TEST_FROM - 1}.json`), `${JSON.stringify(Object.assign({ note: `tools/calibrate.js <ipl> --test-from ${TEST_FROM}: the win model fitted on IPL seasons ${past[0]}-${last} only, for tools/backtest.js`, fittedTo: last }, model, { levels: undefined }), null, 1)}\n`);
+}
 
 if (FINAL) process.exit(0);
 

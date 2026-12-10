@@ -1,27 +1,27 @@
 {
- "valMatches": 1147,
- "valBalls": 265752,
+ "valMatches": 1127,
+ "valBalls": 262630,
  "logLoss": {
-  "average": 1.6766,
-  "byOver": 1.648,
-  "model": 1.6132,
-  "withMomentum": 1.6123
+  "average": 1.6759,
+  "byOver": 1.6471,
+  "model": 1.6119,
+  "withMomentum": 1.6109
  },
  "classes": [
   {
    "outcome": "0",
-   "said": 0.3329,
-   "happened": 0.3363
+   "said": 0.3321,
+   "happened": 0.3366
   },
   {
    "outcome": "1",
-   "said": 0.3555,
-   "happened": 0.338
+   "said": 0.356,
+   "happened": 0.3381
   },
   {
    "outcome": "2",
-   "said": 0.067,
-   "happened": 0.0654
+   "said": 0.0671,
+   "happened": 0.0652
   },
   {
    "outcome": "3",
@@ -30,23 +30,23 @@
   },
   {
    "outcome": "4",
-   "said": 0.0989,
-   "happened": 0.1011
+   "said": 0.099,
+   "happened": 0.1013
   },
   {
    "outcome": "6",
-   "said": 0.0333,
+   "said": 0.0334,
    "happened": 0.0374
   },
   {
    "outcome": "W",
-   "said": 0.052,
-   "happened": 0.0554
+   "said": 0.0521,
+   "happened": 0.0552
   },
   {
    "outcome": "wd",
-   "said": 0.0342,
-   "happened": 0.0403
+   "said": 0.0341,
+   "happened": 0.0402
   },
   {
    "outcome": "nb",

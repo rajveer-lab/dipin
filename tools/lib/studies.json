@@ -1,0 +1,509 @@
+{
+ "close": {
+  "matches": 1127,
+  "when": "2026-12-08",
+  "shift": -1.136,
+  "slope": -0.71,
+  "brier": 0.1476,
+  "brierAfter": 0.1468,
+  "all": {
+   "states": 40908,
+   "said": 0.2175,
+   "corrected": 0.1929,
+   "happened": 0.2063
+  },
+  "likely": {
+   "states": 829,
+   "said": 0.7445,
+   "corrected": 0.7178,
+   "happened": 0.737
+  }
+ },
+ "safe": {
+  "matches": 300,
+  "when": "2026-12-08",
+  "rows": [
+   {
+    "futures": 300,
+    "tolerance": 0.05,
+    "states": 10862,
+    "minutes": 7.68,
+    "interrupted": 0.0491,
+    "carefulMinutes": 6.47,
+    "carefulInterrupted": 0.0225,
+    "untilEnd": 97,
+    "untilEndInterrupted": 0.0206,
+    "oldUntilEnd": 245,
+    "oldUntilEndInterrupted": 0.0816
+   },
+   {
+    "futures": 300,
+    "tolerance": 0.15,
+    "states": 10862,
+    "minutes": 11.83,
+    "interrupted": 0.1643,
+    "carefulMinutes": 10.44,
+    "carefulInterrupted": 0.1245,
+    "untilEnd": 276,
+    "untilEndInterrupted": 0.0942,
+    "oldUntilEnd": 423,
+    "oldUntilEndInterrupted": 0.1442
+   },
+   {
+    "futures": 300,
+    "tolerance": 0.35,
+    "states": 10862,
+    "minutes": 18.72,
+    "interrupted": 0.3687,
+    "carefulMinutes": 17.18,
+    "carefulInterrupted": 0.3254,
+    "untilEnd": 578,
+    "untilEndInterrupted": 0.2024,
+    "oldUntilEnd": 771,
+    "oldUntilEndInterrupted": 0.2815
+   },
+   {
+    "futures": 1000,
+    "tolerance": 0.05,
+    "states": 10862,
+    "minutes": 7.58,
+    "interrupted": 0.0469,
+    "carefulMinutes": 6.97,
+    "carefulInterrupted": 0.0313,
+    "untilEnd": 116,
+    "untilEndInterrupted": 0.0259,
+    "oldUntilEnd": 241,
+    "oldUntilEndInterrupted": 0.0913
+   },
+   {
+    "futures": 1000,
+    "tolerance": 0.15,
+    "states": 10862,
+    "minutes": 11.75,
+    "interrupted": 0.1633,
+    "carefulMinutes": 11.06,
+    "carefulInterrupted": 0.1405,
+    "untilEnd": 306,
+    "untilEndInterrupted": 0.0948,
+    "oldUntilEnd": 413,
+    "oldUntilEndInterrupted": 0.1404
+   },
+   {
+    "futures": 1000,
+    "tolerance": 0.35,
+    "states": 10862,
+    "minutes": 18.72,
+    "interrupted": 0.3681,
+    "carefulMinutes": 17.84,
+    "carefulInterrupted": 0.344,
+    "untilEnd": 609,
+    "untilEndInterrupted": 0.2151,
+    "oldUntilEnd": 765,
+    "oldUntilEndInterrupted": 0.268
+   }
+  ]
+ },
+ "anchor": {
+  "matches": 300,
+  "when": "2026-12-08",
+  "states": 5324,
+  "all": {
+   "raw": {
+    "win": {
+     "brier": 0.1721,
+     "said": 0.4958,
+     "happened": 0.5408
+    },
+    "miss3": {
+     "brier": 0.0459,
+     "said": 0.0759,
+     "happened": 0.081
+    },
+    "miss10": {
+     "brier": 0.1199,
+     "said": 0.2654,
+     "happened": 0.2879
+    },
+    "tense18": {
+     "brier": 0.0222,
+     "said": 0.0517,
+     "happened": 0.0539
+    },
+    "wicket10": {
+     "brier": 0.0773,
+     "said": 0.1104,
+     "happened": 0.117
+    },
+    "milestone10": {
+     "brier": 0.0365,
+     "said": 0.0701,
+     "happened": 0.0757
+    },
+    "close": {
+     "brier": 0.1496,
+     "said": 0.1971,
+     "happened": 0.2062
+    },
+    "winLogLoss": 0.5303,
+    "in80": 0.8319,
+    "effective": 1,
+    "leastEffective": 1
+   },
+   "kept": {
+    "win": {
+     "brier": 0.1651,
+     "said": 0.524,
+     "happened": 0.5408
+    },
+    "miss3": {
+     "brier": 0.0459,
+     "said": 0.0761,
+     "happened": 0.081
+    },
+    "miss10": {
+     "brier": 0.1198,
+     "said": 0.2663,
+     "happened": 0.2879
+    },
+    "tense18": {
+     "brier": 0.0219,
+     "said": 0.0516,
+     "happened": 0.0539
+    },
+    "wicket10": {
+     "brier": 0.0773,
+     "said": 0.1109,
+     "happened": 0.117
+    },
+    "milestone10": {
+     "brier": 0.0366,
+     "said": 0.0698,
+     "happened": 0.0757
+    },
+    "close": {
+     "brier": 0.149,
+     "said": 0.2179,
+     "happened": 0.2062
+    },
+    "winLogLoss": 0.4944,
+    "in80": 0.8347,
+    "effective": 1,
+    "leastEffective": 1
+   },
+   "weighted": {
+    "win": {
+     "brier": 0.1646,
+     "said": 0.5263,
+     "happened": 0.5408
+    },
+    "miss3": {
+     "brier": 0.0459,
+     "said": 0.0762,
+     "happened": 0.081
+    },
+    "miss10": {
+     "brier": 0.1198,
+     "said": 0.2669,
+     "happened": 0.2879
+    },
+    "tense18": {
+     "brier": 0.0218,
+     "said": 0.0518,
+     "happened": 0.0539
+    },
+    "wicket10": {
+     "brier": 0.0773,
+     "said": 0.1112,
+     "happened": 0.117
+    },
+    "milestone10": {
+     "brier": 0.0366,
+     "said": 0.0698,
+     "happened": 0.0757
+    },
+    "close": {
+     "brier": 0.1488,
+     "said": 0.2229,
+     "happened": 0.2062
+    },
+    "winLogLoss": 0.494,
+    "in80": 0.8334,
+    "effective": 0.9007,
+    "leastEffective": 0.1073
+   },
+   "halfway": {
+    "win": {
+     "brier": 0.1665,
+     "said": 0.5095,
+     "happened": 0.5408
+    },
+    "miss3": {
+     "brier": 0.0459,
+     "said": 0.076,
+     "happened": 0.081
+    },
+    "miss10": {
+     "brier": 0.1198,
+     "said": 0.2659,
+     "happened": 0.2879
+    },
+    "tense18": {
+     "brier": 0.022,
+     "said": 0.0515,
+     "happened": 0.0539
+    },
+    "wicket10": {
+     "brier": 0.0772,
+     "said": 0.1107,
+     "happened": 0.117
+    },
+    "milestone10": {
+     "brier": 0.0366,
+     "said": 0.07,
+     "happened": 0.0757
+    },
+    "close": {
+     "brier": 0.149,
+     "said": 0.2071,
+     "happened": 0.2062
+    },
+    "winLogLoss": 0.503,
+    "in80": 0.8332,
+    "effective": 0.9821,
+    "leastEffective": 0.817
+   }
+  },
+  "chase": {
+   "raw": {
+    "win": {
+     "brier": 0.13,
+     "said": 0.4912,
+     "happened": 0.5316
+    },
+    "miss3": {
+     "brier": 0.055,
+     "said": 0.1054,
+     "happened": 0.1129
+    },
+    "miss10": {
+     "brier": 0.1309,
+     "said": 0.3144,
+     "happened": 0.3417
+    },
+    "tense18": {
+     "brier": 0.0495,
+     "said": 0.115,
+     "happened": 0.12
+    },
+    "wicket10": {
+     "brier": 0.0797,
+     "said": 0.1054,
+     "happened": 0.1171
+    },
+    "milestone10": {
+     "brier": 0.0331,
+     "said": 0.0672,
+     "happened": 0.0715
+    },
+    "close": {
+     "brier": 0.1443,
+     "said": 0.2055,
+     "happened": 0.2183
+    },
+    "winLogLoss": 0.4109,
+    "in80": 0.8306,
+    "effective": 1,
+    "leastEffective": 1
+   },
+   "kept": {
+    "win": {
+     "brier": 0.1213,
+     "said": 0.5092,
+     "happened": 0.5316
+    },
+    "miss3": {
+     "brier": 0.055,
+     "said": 0.1055,
+     "happened": 0.1129
+    },
+    "miss10": {
+     "brier": 0.131,
+     "said": 0.3152,
+     "happened": 0.3417
+    },
+    "tense18": {
+     "brier": 0.0487,
+     "said": 0.115,
+     "happened": 0.12
+    },
+    "wicket10": {
+     "brier": 0.0797,
+     "said": 0.1036,
+     "happened": 0.1171
+    },
+    "milestone10": {
+     "brier": 0.0331,
+     "said": 0.0684,
+     "happened": 0.0715
+    },
+    "close": {
+     "brier": 0.1428,
+     "said": 0.224,
+     "happened": 0.2183
+    },
+    "winLogLoss": 0.3716,
+    "in80": 0.8373,
+    "effective": 1,
+    "leastEffective": 1
+   },
+   "weighted": {
+    "win": {
+     "brier": 0.1208,
+     "said": 0.5101,
+     "happened": 0.5316
+    },
+    "miss3": {
+     "brier": 0.0549,
+     "said": 0.1056,
+     "happened": 0.1129
+    },
+    "miss10": {
+     "brier": 0.1308,
+     "said": 0.3158,
+     "happened": 0.3417
+    },
+    "tense18": {
+     "brier": 0.0485,
+     "said": 0.1154,
+     "happened": 0.12
+    },
+    "wicket10": {
+     "brier": 0.0798,
+     "said": 0.1036,
+     "happened": 0.1171
+    },
+    "milestone10": {
+     "brier": 0.0331,
+     "said": 0.0686,
+     "happened": 0.0715
+    },
+    "close": {
+     "brier": 0.1426,
+     "said": 0.2296,
+     "happened": 0.2183
+    },
+    "winLogLoss": 0.3711,
+    "in80": 0.834,
+    "effective": 0.9026,
+    "leastEffective": 0.111
+   },
+   "halfway": {
+    "win": {
+     "brier": 0.1237,
+     "said": 0.4998,
+     "happened": 0.5316
+    },
+    "miss3": {
+     "brier": 0.0549,
+     "said": 0.1054,
+     "happened": 0.1129
+    },
+    "miss10": {
+     "brier": 0.1308,
+     "said": 0.3148,
+     "happened": 0.3417
+    },
+    "tense18": {
+     "brier": 0.049,
+     "said": 0.1147,
+     "happened": 0.12
+    },
+    "wicket10": {
+     "brier": 0.0797,
+     "said": 0.1046,
+     "happened": 0.1171
+    },
+    "milestone10": {
+     "brier": 0.0331,
+     "said": 0.0678,
+     "happened": 0.0715
+    },
+    "close": {
+     "brier": 0.1432,
+     "said": 0.2144,
+     "happened": 0.2183
+    },
+    "winLogLoss": 0.3822,
+    "in80": 0.8323,
+    "effective": 0.9829,
+    "leastEffective": 0.817
+   }
+  },
+  "missedTarget": 0.1843,
+  "worstMiss": 0.1883,
+  "playedPerKept": 1.802
+ },
+ "runs": {
+  "matches": 300,
+  "when": "2026-12-08",
+  "states": 2722,
+  "against": "a separate run of 5,000 futures",
+  "usedMore": 0.1389,
+  "by": {
+   "100": {
+    "missError": 0.0344,
+    "tenseError": 0.0138,
+    "safeMinutesOff": 1.4,
+    "sameCall": 0.9978,
+    "sameStay": 0.759,
+    "meanMs": 31,
+    "p95Ms": 63
+   },
+   "300": {
+    "missError": 0.0201,
+    "tenseError": 0.008,
+    "safeMinutesOff": 0.82,
+    "sameCall": 0.9982,
+    "sameStay": 0.8288,
+    "meanMs": 50.5,
+    "p95Ms": 106.9
+   },
+   "500": {
+    "missError": 0.0158,
+    "tenseError": 0.0065,
+    "safeMinutesOff": 0.65,
+    "sameCall": 0.9989,
+    "sameStay": 0.8696,
+    "meanMs": 66.9,
+    "p95Ms": 136.7
+   },
+   "1000": {
+    "missError": 0.0118,
+    "tenseError": 0.0049,
+    "safeMinutesOff": 0.48,
+    "sameCall": 0.9985,
+    "sameStay": 0.91,
+    "meanMs": 107.7,
+    "p95Ms": 228.7
+   },
+   "2000": {
+    "missError": 0.0089,
+    "tenseError": 0.0037,
+    "safeMinutesOff": 0.37,
+    "sameCall": 0.9989,
+    "sameStay": 0.9361,
+    "meanMs": 196.9,
+    "p95Ms": 422
+   },
+   "adaptive": {
+    "missError": 0.0189,
+    "tenseError": 0.0078,
+    "safeMinutesOff": 0.76,
+    "sameCall": 0.9985,
+    "sameStay": 0.8402,
+    "meanMs": 62.8,
+    "p95Ms": 162.5
+   }
+  }
+ }
+}
