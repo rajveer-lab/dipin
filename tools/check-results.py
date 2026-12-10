@@ -4,16 +4,18 @@
 #   which matches belong in the test
 #   how each is labelled: close, one-sided, who won, how long, how many moments
 #   every viewing by the rival that just watches the last overs
+#   given a timeline from tools/app-timeline.js, every viewing by the app on those
+#   matches, from nothing but the calls it made
 #   that nobody went over their minutes or their pings
 # and adds up the main figures of docs/RESULTS.md.
-#   python tools/check-results.py <results.json> <cricsheet root>
+#   python tools/check-results.py <results.json> <cricsheet root> [timeline.json]
 import json
 import os
 import sys
 from collections import Counter, defaultdict
 
 if len(sys.argv) < 3:
-    sys.exit('usage: python tools/check-results.py <results.json> <cricsheet root>')
+    sys.exit('usage: python tools/check-results.py <results.json> <cricsheet root> [timeline.json]')
 with open(sys.argv[1], encoding='utf8') as f:
     results = json.load(f)
 ROOT = sys.argv[2]
@@ -87,7 +89,7 @@ def play(m):
                 now = scored[d['batter']]
                 gone = dismissals(d)
                 out += len(gone)
-                balls.append({'inn': k + 1, 't': round(t, 2), 'legal': over['over'] * 6 + min(6, legal), 'runs': d['runs']['total'],
+                balls.append({'inn': k + 1, 't': round(t, 2), 'legal': over['over'] * 6 + min(6, legal), 'runs': d['runs']['total'], 'wkts': out,
                               'landmark': before < 50 <= now or before < 100 <= now, 'out': bool(gone), 'set': bool(gone) and scored[gone[0]['player_out']] >= 30})
             t += 0.5
     return balls
@@ -164,6 +166,78 @@ for b, overs in results['tuned']['ending'].items():
             if (n - 1 in saw and 2 * sum(i in saw for i in range(from_, n)) >= n - from_) != bool(s['by']['finish'][0]):
                 differs('finish seen', f'{name}, {b} minutes')
 print(f'{viewings:,} viewings of the last overs played again')
+
+
+# ---------- 3b. the app, from nothing but its own calls (a timeline from tools/app-timeline.js) ----------
+def finish_seen(balls, saw):
+    n = len(balls)
+    from_ = max(0, n - 12)
+    return n - 1 in saw and 2 * sum(i in saw for i in range(from_, n)) >= n - from_
+
+
+def told(balls, budget, events):  # comes a minute after a call; goes when told, at the break, or when the minutes are gone
+    ev = defaultdict(list)
+    for i, what in events:
+        ev[i].append(what)
+    spent, here, due, saw, sat, short, calls, news = 0.0, False, None, set(), 0.0, 0, 0, 0
+    for i, b in enumerate(balls):
+        if here:
+            if balls[i - 1]['inn'] != b['inn']:
+                here = False
+            else:
+                dt = b['t'] - balls[i - 1]['t']
+                if dt > budget - spent + 1e-9:
+                    spent, here = budget, False
+                else:
+                    spent += dt
+                    sat += dt
+                    saw.add(i)
+        if b['inn'] == 1 and (b['wkts'] >= 10 or b['legal'] >= 120):
+            here, due = False, None
+        if due is not None and b['t'] >= due:
+            due = None
+            if budget - spent >= 1:
+                here, sat = True, 0.0
+        for what in ev[i]:
+            if what == 'call':
+                calls += 1
+                if due is None:
+                    due = b['t'] + 1
+            elif what == 'news':
+                news += 1
+            else:  # told it can go: a visit shorter than 4 minutes, with time left, was cut short
+                if sat < 4 - 0.011 and budget - spent >= 0.05:
+                    short += 1
+                here = False
+    return spent, saw, calls, news, short
+
+
+if len(sys.argv) > 3:
+    with open(sys.argv[3], encoding='utf8') as f:
+        timeline = json.load(f)
+    replayed = 0
+    for entry in timeline:
+        name = entry['file'].replace('\\', '/').split('/')[-1]
+        if name not in played:
+            differs('app: a match that is not in the test', name)
+            continue
+        balls = played[name]
+        close = labels(raw[name], balls)['close']
+        for b, events in entry['fans'].items():
+            replayed += 1
+            s = rows[name]['sys'][b]['app']
+            spent, saw, calls, news, short = told(balls, int(b), events)
+            if abs(spent - s['minutes']) > 0.02:
+                differs('app: minutes watched', f'{name}, {b} minutes')
+            if close and finish_seen(balls, saw) != bool(s['by']['finish'][0]):
+                differs('app: finish seen', f'{name}, {b} minutes')
+            if calls != s['calls'] or news != s['news']:
+                differs('app: pings', f'{name}, {b} minutes')
+            if short != s['cutShort']:
+                differs('app: visits cut short', f'{name}, {b} minutes')
+            if spent > int(b) + 1e-6 or calls + news > results['rules']['pings']:
+                differs('app: a limit broken', f'{name}, {b} minutes')
+    print(f'{replayed:,} viewings by the app played again from its own calls')
 
 # ---------- 4. limits, and the main figures ----------
 R = list(rows.values())
