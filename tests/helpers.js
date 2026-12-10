@@ -4,12 +4,12 @@ const E = require('../engine.js');
 const Cs = require('../adapters/cricsheet.js');
 const LEVELS = require('../data/levels.js');
 
-function replay(id, upTo) {
+function replay(id, upTo, change = (item) => item) {
   const feed = Cs.toFeed(require(path.join(__dirname, '..', 'data', 'cricsheet', `${id}.json`)), { id, levels: LEVELS });
   const m = E.createMatch(JSON.parse(JSON.stringify(feed.info)));
   for (const item of feed.items) {
     if (upTo != null && m.balls.length > upTo) break;
-    E.push(m, item);
+    E.push(m, change(item));
   }
   return m;
 }
