@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://dipin-lac.vercel.app"><img src="https://img.shields.io/badge/live_demo-dipin--lac.vercel.app-a3268f" alt="Live demo: dipin-lac.vercel.app"></a>
-  <a href="docs/RESULTS.md"><img src="https://img.shields.io/badge/backtested_on-4%2C371_unseen_matches-2f4fc4" alt="Backtested on 4,371 unseen matches"></a>
+  <a href="docs/RESULTS.md"><img src="https://img.shields.io/badge/tested_on-3%2C036_held--out_matches-2f4fc4" alt="Tested on 3,036 held-out matches"></a>
   <img src="https://img.shields.io/badge/dependencies-none-1f7a4d" alt="No dependencies">
   <a href="https://cricsheet.org"><img src="https://img.shields.io/badge/data-Cricsheet_(ODC--BY)-5e5d65" alt="Data from Cricsheet under ODC-BY"></a>
 </p>
@@ -34,13 +34,13 @@ A T20 lasts over three hours, and most fans have a fraction of that. Score apps 
 
 ## A look inside
 
-Every screen below is from the 2024 T20 World Cup final, replayed ball by ball.
+Every screen below is from the 2024 T20 World Cup final, replayed ball by ball, for a fan with 20 minutes to spare.
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/img/phone-plan.webp" alt="Your plan: safe to step away for 6 minutes, best time to watch is over 15, 30 minutes of viewing time left, with the chance of missing something for 1 to 15 minutes away" width="250"></td>
+    <td align="center" width="33%"><img src="docs/img/phone-plan.webp" alt="Your plan: safe to step away for 7 minutes, best time to watch is over 17, 20 minutes of viewing time left, with the chance of missing something for 1 to 15 minutes away" width="250"></td>
     <td align="center" width="33%"><img src="docs/img/phone-forecast.webp" alt="What's coming: tension so far as a solid line, and the forecast as a dashed line with a shaded range" width="250"></td>
-    <td align="center" width="33%"><img src="docs/img/phone-ping.webp" alt="Lock screen with three pings, the latest saying it is time to come back" width="250"></td>
+    <td align="center" width="33%"><img src="docs/img/phone-ping.webp" alt="Lock screen with three pings, the latest saying it is time to come back, with South Africa needing 26 off 24 balls" width="250"></td>
   </tr>
   <tr>
     <td align="center" valign="top"><b>Your plan</b><br>How long you can leave, when to watch, and why</td>
@@ -48,7 +48,7 @@ Every screen below is from the 2024 T20 World Cup final, replayed ball by ball.
     <td align="center" valign="top"><b>Pings worth opening</b><br>They know your time and taste, and explain themselves</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/img/phone-catchup.webp" alt="Catch-up after 28 minutes away: what happened, what mattered, what is next, and the moments that moved the match most" width="250"></td>
+    <td align="center"><img src="docs/img/phone-catchup.webp" alt="Catch-up after 38 minutes away: what happened, what mattered, what is next, and the moments that moved the match most" width="250"></td>
     <td align="center"><img src="docs/img/phone-ask.webp" alt="Ask: answers to can I leave for ten minutes, what if a wicket falls next ball, and when should I come back" width="250"></td>
     <td align="center"><img src="docs/img/phone-fans.webp" alt="Settings: eight kinds of fan, favourite players, acceptable risk and ping style" width="250"></td>
   </tr>
@@ -61,9 +61,9 @@ Every screen below is from the 2024 T20 World Cup final, replayed ball by ball.
 
 ### Same ball, two fans
 
-Tension is the same for everyone. What's worth your time isn't.
+Tension is the same for everyone. What's worth your 20 minutes isn't.
 
-<p align="center"><img src="docs/img/two-fans.webp" alt="After the same ball, a casual viewer is told the best time to watch is over 15, while a fan following de Kock, who is batting, is told to watch now" width="860"></p>
+<p align="center"><img src="docs/img/two-fans.webp" alt="After the same ball, a casual viewer with 20 minutes is told the best time to watch is over 17, while a fan following de Kock, who is batting, is told to watch now" width="860"></p>
 
 ### Behind the numbers
 
@@ -74,15 +74,15 @@ Every recommendation can be opened up: what drives it, how uncertain it is, what
 ## Does it work?
 
 <!-- results:start -->
-Tested on **4,371 T20 matches** from 2024-01-01 to 2026-12-04 that nothing was fitted or tuned on, against simulated viewers:
+Tested on **3,036 T20 matches** from 2019 to 2022, with every model fitted on earlier matches and every setting chosen on another year. The whole app was run, ball by ball, through the code the page uses, with a simulated viewer answering it:
 
 - **Its chances are honest.** When it gave a chance of missing something in ten minutes, it was off by 0.9 points on average. Safe windows set at 15% risk were interrupted 14.5% of the time.
-- **Planning beats reacting.** With 30 minutes to spend, it captured 68% more of what makes cricket worth watching than Dip In's old pings, and 23% more than the best rules without forecasts. It saw 74% of close finishes; they saw 21% and 58%.
-- **The hardest rival needs no app.** Simply watching the last 6 overs sees 91% of close finishes. Dip In captures about as much overall, in 11 minutes instead of 18, because it doesn't call you back for games that are already decided. With 15 or 60 minutes, that habit captures slightly more (4% and 5%), for 1.7 and 1.8 times the viewing.
+- **Planning beats reacting.** With 30 minutes to spend, it captured 19% more of what makes cricket worth watching than the best rules without forecasts, and saw 95% of close finishes against 52%.
+- **The hardest rival needs no app.** Simply watching the last 6 overs sees 93% of close finishes; Dip In sees 95%. Overall Dip In captures a little less (-4.1%), in 12 minutes instead of 20. With 15 or 60 minutes the gap is -9% and -5%, again in less time and with more close finishes seen.
 
-![Six ways of spending 30 minutes on a match](docs/img/systems.svg)
+![9 ways of spending 30 minutes on a match](docs/img/systems.svg)
 
-[docs/RESULTS.md](docs/RESULTS.md) has every comparison, the calibration, what happens when parts are removed, examples of failures, and how to run it again.
+[docs/RESULTS.md](docs/RESULTS.md) has every comparison, the faults that earlier runs of this test brought to light, a second look at 4,269 later matches, what happens when parts are removed, examples of failures, and how to run it again.
 <!-- results:end -->
 
 ## How it works
@@ -108,7 +108,8 @@ flowchart LR
 1. **What can the next ball be?** A model fitted on 2.7 million real deliveries gives the chance of each outcome in any situation.
 2. **Play it out.** The rest of the match is simulated from the current state. Every simulated ball is scored with the same win and tension formulas as a real one.
 3. **Count.** The share of futures in which something happens is the chance of it. The time to the first moment worth seeing gives the safe window.
-4. **Plan.** Dynamic programming over the remaining overs decides how to spend the minutes left, and is solved again as the match moves.
+4. **Plan.** Dynamic programming over the remaining overs decides how to spend the minutes left: what each over is worth to you, what you'd be sorry to miss, how much a close finish matters, and what an interruption costs. It is solved again as the match moves.
+5. **Keep to the limits.** Minutes, visits and pings follow one set of rules, shared by the app, the planner and the tests. Run out of time and it says so; you can carry on, add minutes, or tell it to stop there.
 
 All of it runs in the browser, with no server and no API key. If a language model is connected it only rewords answers the engines have already worked out, and never supplies a number. Without one, built-in templates do the talking.
 
@@ -143,16 +144,17 @@ dipin/
 │   ├── risk.js            safe to leave
 │   ├── whatif.js          hypothetical balls and overs
 │   ├── fan.js             profiles, viewing value, learning
+│   ├── session.js         the limits: minutes, visits and pings
 │   ├── plan.js            the attention planner
 │   ├── notify.js          whether to send a ping
 │   ├── explain.js, ask.js reasons and answers
-│   └── brain.js           runs it all for each ball
+│   └── brain.js           the whole policy for one ball, run by the app and the backtest alike
 ├── app.js, views.js     the app
 ├── adapters/            Cricsheet match files to a live feed
 ├── data/                fitted models, replays and results
-├── tests/               tests for every engine
+├── tests/               tests for every engine, the planner against exhaustive search, and the app
 ├── tools/               training, backtest and reports
-└── docs/                method and results
+└── docs/                method, results and a plan for testing with people
 ```
 
 The engine doesn't know whether a ball is simulated, replayed or live. A live source only has to send balls in the format described at the top of `engine.js`.
@@ -160,7 +162,7 @@ The engine doesn't know whether a ball is simulated, replayed or live. A live so
 ## Tests and tools
 
 ```bash
-node --test                  # every engine, including that a replay can't see balls to come
+node --test                  # the engines, the app, and that a replay can't see balls to come
 node tools/check-engine.js   # the demo match against a recorded baseline
 node tools/check-replay.js   # both finals against Cricsheet's own scorecards
 ```
@@ -174,8 +176,11 @@ These need match archives from [cricsheet.org/downloads](https://cricsheet.org/d
 | Tool | What it does |
 |---|---|
 | `tools/make-outcomes.js` | Fits the ball-outcome model |
-| `tools/backtest.js` | Tunes on 2023 and tests on 2024 onwards, against five rivals |
-| `tools/report.js` | Turns a backtest into `docs/RESULTS.md`, the results above and the app's results page |
+| `tools/backtest.js` | Chooses on 2023, then tests on 2019 to 2022 (models to 2018) and 2024 onwards (models to 2022), against seven rivals, with the planner alone and with the whole app |
+| `tools/studies.js` | How many futures are enough, how to keep them in step with the win formula, and whether "safe" is safe |
+| `tools/audit-data.js` | Looks for leaks between training and test matches, and records exactly which data was used |
+| `tools/report.js` | Turns the two backtests into `docs/RESULTS.md`, the results above and the app's results page |
+| `tools/check-results.py` | A second opinion on a backtest: works out the matches, labels, main rival and limits again from the raw files, in Python and without the project's code |
 | `tools/speed.js` | Times the whole pipeline on every ball of the bundled matches |
 | `tools/replay-all.js` | Replays every match as a live feed and checks the engine against Cricsheet |
 | `tools/accuracy.js` | Scores the win chances in each competition |
@@ -191,16 +196,17 @@ These need match archives from [cricsheet.org/downloads](https://cricsheet.org/d
 
 **Scoring.** `tools/replay-all.js` feeds every T20 in Cricsheet's archives through the engine one ball at a time: the IPL, 11 other leagues and all T20 internationals, men's and women's. It checks every innings total, wicket count, crease change and result. In November 2026 that was 12,163 matches, all fully right except 7 whose own balls don't add up to their result. They include 681 cut short by rain, 235 with no result and 118 ties.
 
-**Win chance.** Fitted on 1,195 IPL matches in the spirit of DLS. On IPL seasons it had not seen (2024 to 2026) it cut the error in chase predictions (log loss) from 1.01 to 0.37. Across 18 competitions, using only what a live app would know, its chance is off by 0.9 points on average.
+**Win chance.** Fitted on 1,195 IPL matches in the spirit of DLS. On IPL seasons it had not seen (2024 to 2026) it cut the error in chase predictions (log loss) from 1.01 to 0.37. Across 18 competitions, using only what a live app would know, its chance is off by 1.1 points on average.
 
-**Classic pings.** On 11,500 matches in December 2026 they reached 89% of close finishes, a median 35 balls before the end, and 6% of one-sided games. That win model had seen some of the same IPL matches, so `docs/RESULTS.md` repeats the test on matches nothing was fitted on.
+**Classic pings.** On 11,240 full-length matches in December 2026 they reached 88% of close finishes, a median 35 balls before the end, and 5% of one-sided games. That win model had seen some of the same IPL matches, so `docs/RESULTS.md` repeats the test on matches nothing was fitted on.
 
 </details>
 
 ## Limits
 
 - **It isn't live yet.** Matches are replays and the lock screen is simulated. Going live needs a ball-by-ball feed, a server to think while the phone sleeps, and push notifications.
-- **The test viewers are simulated.** Nobody has yet measured whether real fans enjoy matches more.
+- **The test viewers are simulated.** Nobody has yet measured whether real fans enjoy matches more. [The plan for that](docs/USER-TEST.md) is written.
+- **Advice is a chance, not a promise.** Told to accept a 15% risk, it should be wrong about 15% of the time.
 - **Minutes are estimates**, about four an over, because Cricsheet has no clock times.
 - **It reads the scorecard and nothing else.** It doesn't know players' records, pitches or weather.
 - **Speed was measured on a laptop**, not on phones.
