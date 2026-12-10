@@ -12,14 +12,19 @@
 })(typeof self !== 'undefined' ? self : globalThis, function (E, St, Risk, Fan) {
   'use strict';
 
-  const pct = (p) => `${p > 0 && p < 0.005 ? '<1' : p < 1 && p > 0.995 ? '>99' : Math.round(100 * p)}%`;
+  const pct = (p) => { const r = Math.round(100 * p); return `${p > 0 && r === 0 ? '<1' : p < 1 && r === 100 ? '>99' : r}%`; }; // 199 futures in 200 is not 100%
+  // A chance counted from simulated futures is never 0 or 1, even if every one of them agreed.
+  const chance = (p) => (p <= 0 ? '<1%' : p >= 1 ? '>99%' : pct(p));
+  const aPct = (p) => `${/^(8|11%|18%)/.test(chance(p)) ? 'an' : 'a'} ${chance(p)}`; // "an 85% chance"
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const cap = (s) => s.replace(/^./, (c) => c.toUpperCase());
+  // "Tense" is one thing everywhere: tension at 70 or more after a ball. A tense
+  // phase is three legal balls of that running (intel/forecast.js).
   const MOMENT = {
-    tense: 'a tense phase', swing: 'a big swing in the game', wicket: 'a set batter getting out', cluster: 'a cluster of wickets',
+    tense: 'a tense moment', swing: 'a big swing in the game', wicket: 'a set batter getting out', cluster: 'a cluster of wickets',
     lastover: 'a live last over', milestone: 'a fifty or hundred',
   };
-  const SHORT = { tense: 'Tense phase', swing: 'Big swing', wicket: 'Set batter out', cluster: 'Cluster of wickets', lastover: 'Live last over', milestone: 'Fifty or hundred' };
+  const SHORT = { tense: 'Tense moment', swing: 'Big swing', wicket: 'Set batter out', cluster: 'Cluster of wickets', lastover: 'Live last over', milestone: 'Fifty or hundred' };
   // "over 17" or, seen from the first innings, "over 17 of the chase"
   function overName(p, st) {
     if (!p) return '';
@@ -95,10 +100,13 @@
     const crr = st.legal ? (6 * st.total) / st.legal : 0;
     const w = 10 - st.wkts;
     return [
-      { id: 'rate', say: `${match.info.teams[st.bat].short} need ${rrr.toFixed(1)} an over and are scoring at ${crr.toFixed(1)}`, value: rrr - crr },
+      // near the end a rate means little: nobody says 54 an over for 9 off the last ball
+      { id: 'rate', say: `${match.info.teams[st.bat].short} need ${st.ballsLeft <= 12 ? `${st.need} off ${st.ballsLeft === 1 ? 'the last ball' : plural(st.ballsLeft, 'ball')}` : `${rrr.toFixed(1)} an over and are scoring at ${crr.toFixed(1)}`}`, value: rrr - crr },
       { id: 'wickets', say: `with ${plural(w, 'wicket')} in hand`, value: w },
     ];
   }
+
+  const timeLeft = (m) => (m < 1 ? 'last seconds' : plural(Math.round(m), 'minute'));
 
   // ---------- when to come back ----------
   function back(match, v) {
@@ -111,41 +119,48 @@
     const numbers = { reach18: h.reach, safeMinutes: r.safe.minutes, tolerance: r.tolerance, riskAtReturn: r.safe.risk };
     const now = bits.map((b) => b.say).join(', ');
     if (p && p.why === 'budget') return { decision: 'none', numbers, factors, when: null, text: 'Your viewing time is used up. Dip In will still tell you the result.' };
-    if (p && p.action !== 'WAIT') return { decision: 'now', numbers, factors, when: 'now', text: `${now}, and ${chance}.` };
+    if (p && p.action !== 'WAIT') {
+      const aside = p.why === 'session' ? " You've only just sat down, so give it a few minutes." : p.why === 'settled' ? ' Nothing here is pressing, so stay or go as you like.' : '';
+      return { decision: 'now', numbers, factors, when: 'now', text: `${now}, and ${chance}.${aside}` };
+    }
     const next = p && p.next && p.next.chance >= 0.25 ? p.next : null;
     if (next) {
       const w = p.windows.find((x) => next.slot >= x.from.slot && next.slot <= x.to.slot);
-      const left = `your ${plural(Math.round(p.budget), 'minute')}`;
+      const left = `your ${timeLeft(p.budget)}`;
       const later = w && w.to.slot > w.from.slot ? `Overs ${w.from.over} to ${w.to.over}${w.from.inn !== st.inn ? ' of the chase' : ''} look like the best use of ${left}` : `${cap(left)} should go further later`;
       // The best time to watch and the first thing worth seeing are different questions, so say both.
+      // The risk is for the absence the plan itself recommends, followed through the same futures.
       const wait = Risk.minutesTo(v.bundle, next);
-      const before = Risk.at(r, wait);
-      const miss = before >= 0.3 ? `. You may miss a moment before then (${pct(before)} chance), but this is where your time buys the most.` : '.';
-      return { decision: 'later', numbers: Object.assign(numbers, { startChance: next.chance, budget: p.budget, minutesAway: wait, riskBefore: before }), factors, when: next, text: `${now}. ${later}${miss}` };
+      const before = p.absence ? p.absence.risk : Risk.at(r, wait);
+      const within = before <= r.tolerance;
+      const miss = within || before < 0.3 ? '.' : `. ${before >= 0.95 ? "You'd almost certainly miss a moment first, which is" : `That means ${aPct(before)} chance of missing a moment first,`} over the ${pct(r.tolerance)} you're happy with. ${cap(left)} can't cover everything, and this is where they buy the most.`;
+      return { decision: 'later', numbers: Object.assign(numbers, { startChance: next.chance, budget: p.budget, minutesAway: wait, riskBefore: before, withinTolerance: within }), factors, when: next, text: `${now}. ${later}${miss}` };
     }
     if (r.safe.untilEnd) return { decision: 'quiet', numbers, factors, when: null, text: `${now}. Only ${chance}.` };
     return { decision: 'later', numbers, factors, when: r.safe.back, text: `${now}, and ${chance}.` };
   }
 
   // ---------- how long is safe ----------
+  const SOON = 5;
   function leave(match, v, minutes) {
     const { st, risk: r } = v;
     if (st.over || !r.safe) return { decision: 'over', numbers: {}, factors: [], text: 'The match is over.' };
     const x = minutes == null ? r.safe : r.options.find((q) => q.minutes === minutes) || Risk.forMinutes(v.bundle, minutes, r.kinds);
-    const top = r.kinds.map((k) => ({ id: k, label: SHORT[k], value: x.by[k] })).filter((k) => k.value >= 0.02).sort((a, b) => b.value - a.value);
-    const likely = top.slice(0, 2).map((k) => `${MOMENT[k.id]} (${pct(k.value)})`).join(' or ');
+    const soon = minutes == null && r.safe.anyBall ? Risk.forMinutes(v.bundle, SOON, r.kinds) : x; // with no safe window, what the next few minutes hold
+    const top = r.kinds.map((k) => ({ id: k, label: SHORT[k], value: soon.by[k] })).filter((k) => k.value >= 0.02).sort((a, b) => b.value - a.value);
+    const likely = top.slice(0, 2).map((k) => `${MOMENT[k.id]} (${chance(k.value)})`).join(' or ');
     const ok = x.risk <= r.tolerance;
     const to = Risk.pointAfter(st, x.balls);
     const limit = pct(r.tolerance);
     let text;
     if (minutes == null) {
-      text = r.safe.minutes < 1 ? `Not a good time to leave. Something worth seeing could come any ball${likely ? `, most likely ${likely}` : ''}.`
-        : r.safe.untilEnd ? `You can step away for the rest of the match. The chance of missing something stays under ${limit}.`
+      text = r.safe.anyBall ? `Not a good time to leave. There is ${aPct(soon.risk)} chance of missing something in the next ${SOON} minutes${likely ? `, most likely ${likely}` : ''}.`
+        : r.safe.untilEnd ? `You can step away for the rest of the match. The chance of missing anything before it ends is about ${chance(r.whole.risk)}, and you're happy with ${limit}.`
           : `You can step away for ${safeFor(r.safe.minutes)}. The chance of missing something stays under ${limit} until around ${overName(to, st)}.`;
     } else {
       const lead = ok ? 'Yes' : x.risk < 0.35 ? "It's a risk" : 'Better not';
-      text = `${lead}. ${plural(minutes, 'minute')} takes you to around ${overName(to, st)}, with a ${pct(x.risk)} chance of missing something${likely ? `, most likely ${likely}` : ''}.`;
-      if (!ok && r.safe.minutes >= 1) text += ` ${cap(safeFor(r.safe.minutes))} would keep it under ${limit}.`;
+      text = `${lead}. ${plural(minutes, 'minute')} takes you to around ${overName(to, st)}, with ${aPct(x.risk)} chance of missing something${likely ? `, most likely ${likely}` : ''}.`;
+      if (!ok && !r.safe.anyBall) text += ` ${cap(safeFor(r.safe.minutes))} would keep it under ${limit}.`;
     }
     return { decision: ok ? 'safe' : x.band, numbers: { minutes: x.minutes, risk: x.risk, error: x.error, tolerance: r.tolerance, balls: x.balls, ballsLow: x.ballsLow, ballsHigh: x.ballsHigh }, factors: top, to, text };
   }
@@ -155,16 +170,18 @@
     const { plan: p, st } = v;
     if (!p) return { decision: 'none', numbers: {}, factors: [], text: 'No viewing limit set, so Dip In pings whenever it gets good.' };
     if (p.why === 'over' || st.over) return { decision: 'over', numbers: {}, factors: [], text: 'The match is over.' };
-    if (p.why === 'budget') return { decision: 'spent', numbers: { budget: 0 }, factors: [], text: 'Your viewing time is used up.' };
+    if (p.why === 'budget') return { decision: 'spent', numbers: { budget: 0 }, factors: [], text: 'Your viewing time is used up. Add some if you want to carry on.' };
     const numbers = { budget: p.budget, watch: p.values.watch, wait: p.values.skip, advantage: p.advantage, expectedMinutes: p.expected.minutes, interruptions: p.expected.visits };
     const span = (w) => (w.from.slot === w.to.slot ? overName(w.from, st) : `overs ${w.from.over} to ${w.to.over}${st.inn !== w.from.inn ? ' of the chase' : ''}`);
     const factors = p.windows.map((w) => ({ label: cap(span(w)), value: w.chance, minutes: w.minutes }));
-    const left = plural(Math.round(p.budget), 'minute');
+    const left = timeLeft(p.budget);
     const list = p.windows.map((w) => `${about(w.minutes)} in ${span(w)}${w.chance < 0.75 ? ', if it stays close' : ''}`).join(', then ');
     let text;
-    if (p.action !== 'WAIT') text = `Use your time now${p.session ? `: stay for ${about(p.session)}` : ''}. Waiting would be worth less from here.`;
+    if (p.why === 'session') text = 'Stay a few minutes: a shorter visit than this is not worth the trouble.';
+    else if (p.why === 'settled') text = `No need to go yet. Saving your ${left} would gain you very little.`;
+    else if (p.action !== 'WAIT') text = `Use your time now${p.session ? `: stay for ${about(p.session)}` : ''}. Waiting would be worth less from here.`;
     else if (p.why === 'pings') text = `You have ${left} left but no call-backs, so open the app when you are free.`;
-    else text = `Save your ${left}.${list ? ` Best use: ${list}.` : ' No stretch stands out yet; Dip In will call you if one does.'}`;
+    else text = `${p.watching ? `You can go now and save your ${left}` : `Save your ${left}`}.${list ? ` Best use: ${list}.` : ' No stretch stands out yet; Dip In will call you if one does.'}`;
     return { decision: p.action, numbers, factors, text };
   }
 
@@ -210,18 +227,19 @@
     const out = { away, missed, said: null, held: null, text: null, textHi: null };
     if (!ready) return out;
     const safe = left.risk.safe.minutes;
+    const stay = left.risk.safe.anyBall;
     const first = missed[0];
     const inside = missed.filter((m) => m.after <= safe);
     const risk = Risk.at(left.risk, away);
     const h = left.forecast.horizons && left.forecast.horizons[2];
     out.said = { risk, safe, reach18: h ? h.reach : null, tense: what.tense != null };
     out.held = !inside.length;
-    const call = safe < 1 ? 'advised against leaving' : `called ${safeFor(safe)} safe`;
-    out.text = `When you left, Dip In ${call} and put the chance of missing something in the time you were gone at ${pct(risk)}. `
-      + (!first ? 'Nothing that counts happened.' : safe < 1 ? `The first moment (${first.label.toLowerCase()}) came ${about(first.after)} in.`
+    const call = stay ? 'advised against leaving' : `called ${safeFor(safe)} safe`;
+    out.text = `When you left, Dip In ${call} and put the chance of missing something in the time you were gone at ${chance(risk)}. `
+      + (!first ? 'Nothing that counts happened.' : stay ? `The first moment (${first.label.toLowerCase()}) came ${about(first.after)} in.`
         : `The first moment (${first.label.toLowerCase()}) came ${about(first.after)} in, ${out.held ? 'after the safe window' : 'inside the safe window, so that call missed'}.`);
-    out.textHi = `Jab aap gaye, Dip In ne ${safe < 1 ? 'jaane se mana kiya tha' : `lagbhag ${Math.floor(safe)} minute safe bataya tha`}, aur itni der mein kuch miss hone ka chance ${pct(risk)} tha. `
-      + (!first ? 'Koi bada moment nahi hua.' : `Pehla moment ${Math.max(1, Math.round(first.after))} minute baad aaya${safe < 1 ? '' : out.held ? ', safe window ke baad' : ', safe window ke andar, yaani woh call galat nikla'}.`);
+    out.textHi = `Jab aap gaye, Dip In ne ${stay ? 'jaane se mana kiya tha' : `lagbhag ${Math.floor(safe)} minute safe bataya tha`}, aur itni der mein kuch miss hone ka chance ${chance(risk)} tha. `
+      + (!first ? 'Koi bada moment nahi hua.' : `Pehla moment ${Math.max(1, Math.round(first.after))} minute baad aaya${stay ? '' : out.held ? ', safe window ke baad' : ', safe window ke andar, yaani woh call galat nikla'}.`);
     return out;
   }
 
@@ -247,5 +265,5 @@
     return list.sort((a, b) => b.score - a.score).slice(0, most).sort((a, b) => a.idx - b.idx);
   }
 
-  return { pct, about, safeFor, overName, plural, cap, MOMENT, SHORT, tension, winMove, situation, back, leave, plan, value, ping, review, rankMoments };
+  return { pct, chance, aPct, about, safeFor, overName, plural, cap, MOMENT, SHORT, tension, winMove, situation, back, leave, plan, value, ping, review, rankMoments };
 });

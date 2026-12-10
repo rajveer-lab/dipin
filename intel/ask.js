@@ -7,7 +7,7 @@
   else root.DipAsk = factory(root.DipState, root.DipForecast, root.DipWhatIf, root.DipExplain);
 })(typeof self !== 'undefined' ? self : globalThis, function (St, Fc, What, X) {
   'use strict';
-  const { pct, about, plural, overName, cap } = X;
+  const { pct, aPct, about, plural, overName, cap } = X;
 
   // ---------- reading the question ----------
   const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, 'forty five': 45, sixty: 60 };
@@ -51,7 +51,7 @@
     const T = match.info.teams;
     const bat = x.state.bat;
     const of = (wp) => pct(bat === match.chase ? wp : 1 - wp);
-    const when = { six: 'the next ball goes for six', four: 'the next ball goes for four', dot: 'the next ball is a dot', wicket: 'a wicket falls next ball', quiet: 'they get only 4 off the next over', big: 'they take 18 off the next over', two: 'two wickets fall in the next two overs' }[x.scenario.id];
+    const when = { six: 'the next ball goes for six', four: 'the next ball goes for four', dot: 'the next ball is a dot', wicket: 'a wicket falls next ball', quiet: 'they get exactly 4 off the next over without losing a wicket', big: 'they get exactly 18 off the next over without losing a wicket', two: `two wickets fall in the next two overs (with about ${plural(x.assumedRuns || 0, 'run')} scored)` }[x.scenario.id];
     const by = x.change.tension;
     let tail = '';
     if (x.then.over) tail = ' That would end the match.';
@@ -66,16 +66,21 @@
     if (!r.possible) return null;
     if (r.ahead) text = `${who} are already in front, at ${pct(r.chance)} to win.`;
     else if (r.runs == null) text = `One over won't do it. Even 36 runs would leave ${who} behind.`;
-    else text = `${who} need about ${r.runs} off the next ${plural(r.balls, 'ball')}, without losing a wicket, to get back to 50-50. They score that many in ${pct(r.likelihood)} of simulated futures.`;
+    else text = `${who} need about ${r.runs} off the next ${plural(r.balls, 'ball')}, without losing a wicket, to get back to 50-50. They manage that in ${pct(r.likelihood)} of simulated futures.`;
     return { intent: 'regain', text, data: r };
   }
   function finish(v) {
     const t = v.bundle.first[St.EVENTS.indexOf('lastover')];
     let n = 0;
     for (const x of t) if (x < Infinity) n++;
-    const p = v.st.inn === 2 && v.st.ballsLeft <= 6 ? (v.st.wp > 0.08 && v.st.wp < 0.92 ? 1 : 0) : n / v.bundle.runs;
+    const inIt = v.st.inn === 2 && v.st.ballsLeft <= 6; // the last over has started already
+    const p = inIt ? (v.st.wp > 0.08 && v.st.wp < 0.92 ? 1 : 0) : n / v.bundle.runs;
+    const f = v.forecast.closeFinish;
     const c = v.forecast.critical;
-    return { intent: 'finish', text: `${cap(pct(p))} of simulated futures reach a last over with the match still alive.${c ? ` ${pct(c.chance)} have a tense phase at some point.` : ''}`, data: { liveLastOver: p, tensePhase: c && c.chance } };
+    return {
+      intent: 'finish', data: { closeFinish: f && f.chance, liveLastOver: p, tensePhase: c && c.chance },
+      text: `${f ? `There is ${aPct(f.chance)} chance of a close finish: won by 8 runs or fewer, or with 4 balls or fewer to spare. ` : ''}${inIt ? '' : `${pct(p)} of simulated futures reach a last over with the match still alive.`}`.trim(),
+    };
   }
   function bestOver(v) {
     const w = v.forecast.window;
@@ -123,7 +128,7 @@
       const id = scenarioIn(t);
       if (!id) return null;
       const x = What.compare(st, What.SCENARIOS.find((s) => s.id === id), { base: v.bundle, tolerance: v.risk.tolerance, kinds: v.risk.kinds, favourites: v.fan.players });
-      if (!x.possible) return { intent: 'what-if', text: x.why, data: {} };
+      if (!x.possible) return { intent: 'what-if', text: `That ${x.kind === 'ends early' ? "wouldn't run its course" : "can't happen"} from here. ${x.why}`, data: { kind: x.kind } };
       return { intent: 'what-if', text: whatIf(match, x), data: { hypothetical: true, scenario: x.scenario.label, winChanceBefore: x.now.wp, winChanceAfter: x.then.wp, tensionBefore: x.now.tension, tensionAfter: x.then.tension } };
     }
     if (/regain|back in (control|front)|turn it around|runs.*next over/.test(t)) return regain(match, v);

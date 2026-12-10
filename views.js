@@ -9,13 +9,14 @@
   const Fan = window.DipFan;
   const Risk = window.DipRisk;
   const What = window.DipWhatIf;
-  const { pct, about, overName, plural, cap } = X;
+  const { pct, chance, about, overName, plural, cap } = X;
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const n1 = (v) => v.toFixed(1);
+  const minsLeft = (left) => `${left < 1 ? '&lt;1' : Math.round(left)} min`; // only asked while some are left
 
   // ---------- the plan card ----------
-  /* c: { match, view, stale, budget: { total, used, left } (total null for no
-     limit), pick (minutes asked about), custom } */
+  /* c: { match, view, stale, mode, budget: { total, used, left, over, usedUp,
+     strict } (total null for no limit), pick (minutes asked about), custom } */
   function plan(c) {
     const { view: v, match } = c;
     const head = (note) => `<div class="card-head"><h2 class="card-title">Your plan</h2><span class="meta">${note || ''}</span></div>`;
@@ -26,16 +27,21 @@
     const r = v.risk;
     const back = X.back(match, v);
     const safe = r.safe;
-    const safeBig = safe.minutes < 1 ? 'Stay' : safe.untilEnd ? 'Till the end' : `${safe.minutes < 10 ? Math.floor(safe.minutes) : Math.floor(safe.minutes / 5) * 5} min`;
-    const safeSub = safe.minutes < 1 ? 'it could turn any ball' : safe.untilEnd ? 'nothing much looks likely' : `until about ${esc(overName(safe.back, st))}`;
+    const safeBig = safe.anyBall ? 'Stay' : safe.untilEnd ? 'Till the end' : `${safe.minutes < 10 ? Math.floor(safe.minutes) : Math.floor(safe.minutes / 5) * 5} min`;
+    const safeSub = safe.anyBall ? 'it could turn any ball' : safe.untilEnd ? `${chance(r.whole.risk)} chance of missing anything` : `until about ${esc(overName(safe.back, st))}`;
     const backBig = back.when === 'now' ? 'Now' : back.when ? `Over ${back.when.over}` : back.decision === 'none' ? 'Done' : 'No rush';
-    const backSub = back.when === 'now' ? 'best use of your time' : back.when ? (back.when.inn !== st.inn ? 'of the chase' : `${esc(about(Risk.minutesTo(v.bundle, back.when)))} away`) : back.decision === 'none' ? 'viewing time used' : 'we will call you';
+    const settled = v.plan && v.plan.why === 'settled';
+    const backSub = back.when === 'now' ? (settled ? 'or go, it’s up to you' : v.plan && v.plan.why === 'session' ? 'you’ve just sat down' : 'best use of your time') : back.when ? (back.when.inn !== st.inn ? 'of the chase' : `${esc(about(Risk.minutesTo(v.bundle, back.when)))} away`) : back.decision === 'none' ? 'viewing time used' : 'we will call you';
     const b = c.budget;
     const left = Math.max(0, b.left);
+    // Counted, never enforced: the page can't and shouldn't stop anyone watching.
+    const spent = !b.usedUp ? '' : `
+      <div class="spent" role="status"><p><b>Your ${plural(b.total, 'minute')} ${b.total === 1 ? 'is' : 'are'} used up${b.over >= 1 ? `, by ${plural(Math.round(b.over), 'minute')}` : ''}.</b> ${b.strict ? 'Dip In won’t suggest more viewing, and only the innings break and the result will ping you.' : 'Carry on if you like. Away, only a live last over or the result will ping you.'}</p>
+        <div class="rate"><button type="button" class="mini" data-action="extend" data-minutes="10">10 more minutes</button><button type="button" class="mini" data-action="refill">Start my time again</button></div></div>`;
     const note = c.stale ? `<span class="stale">As of ${esc(match.balls[v.idx].label)}, updating</span>` : `After ${esc(match.balls[v.idx].label)}`;
     const opts = r.options.map((o) => {
       const on = c.pick === o.minutes;
-      return `<button type="button" class="leave-opt r-${o.band}" data-action="leave-pick" data-minutes="${o.minutes}" aria-pressed="${on}"><span>${o.minutes} min</span><b>${pct(o.risk)}</b></button>`;
+      return `<button type="button" class="leave-opt r-${o.band}" data-action="leave-pick" data-minutes="${o.minutes}" aria-pressed="${on}"><span>${o.minutes} min</span><b>${chance(o.risk)}</b></button>`;
     }).join('');
     const asked = c.pick != null ? X.leave(match, v, c.pick) : null;
     const p = X.plan(match, v);
@@ -43,17 +49,17 @@
       <dl class="facts">
         <div><dt>Safe to step away</dt><dd><b>${safeBig}</b><small>${safeSub}</small></dd></div>
         <div><dt>Best time to watch</dt><dd><b>${backBig}</b><small>${backSub}</small></dd></div>
-        <div><dt>Viewing time</dt><dd>${b.total == null ? '<b>No limit</b><small>pings whenever it’s good</small>' : `<b>${Math.round(left)} min</b><small>left of ${b.total}</small>`}</dd></div>
+        <div><dt>Viewing time</dt><dd>${b.total == null ? '<b>No limit</b><small>pings whenever it’s good</small>' : b.usedUp ? `<b>Used up</b><small>${b.over >= 1 ? `${Math.round(b.over)} min over ${b.total}` : `all ${b.total} min`}</small>` : `<b>${minsLeft(left)}</b><small>left of ${b.total}</small>`}</dd></div>
       </dl>
-      ${b.total == null ? '' : `<div class="meter-bar" role="img" aria-label="${Math.round(left)} of ${b.total} minutes left"><i style="width:${Math.min(100, (100 * left) / b.total).toFixed(1)}%"></i></div>`}
-      <p class="plan-why"><b>Why:</b> ${esc(back.text)}${v.plan && v.plan.action === 'WAIT' && v.plan.why === 'value' ? '' : v.plan ? ` ${esc(p.text)}` : ''}</p>
+      ${b.total == null ? '' : `<div class="meter-bar" role="img" aria-label="${Math.round(left)} of ${plural(b.total, 'minute')} left"><i style="width:${Math.min(100, (100 * left) / b.total).toFixed(1)}%"></i></div>`}
+      ${spent || `<p class="plan-why"><b>Why:</b> ${esc(back.text)}${v.plan && v.plan.action === 'WAIT' && v.plan.why === 'value' ? '' : v.plan ? ` ${esc(p.text)}` : ''}</p>`}
       <div class="leave">
         <p class="leave-q" id="leave-q">If I leave for… <span>chance of missing something</span></p>
         <div class="leave-opts" role="group" aria-labelledby="leave-q">${opts}</div>
         <form class="leave-custom" data-form="leave"><label for="leave-min">Or</label><input id="leave-min" name="m" type="number" inputmode="numeric" min="1" max="120" placeholder="20" value="${c.custom ? esc(c.custom.value) : ''}"><select name="u" aria-label="Unit"><option value="min">minutes</option><option value="over"${c.custom && c.custom.unit === 'over' ? ' selected' : ''}>overs</option><option value="ball"${c.custom && c.custom.unit === 'ball' ? ' selected' : ''}>balls</option></select><button type="submit" class="mini">Check</button></form>
         ${c.custom && c.custom.text ? `<p class="leave-a">${esc(c.custom.text)}</p>` : asked ? `<p class="leave-a">${esc(asked.text)}</p>` : ''}
       </div>
-      <p class="fine">Estimates from ${v.runs.toLocaleString('en-US')} simulated futures, not promises. Minutes assume about 4 an over. <button type="button" class="linkish" data-action="open-lab">Behind the numbers</button></p>`;
+      <p class="fine">Estimates from ${v.runs.toLocaleString('en-US')} simulated futures, not promises. ${r.estimated ? 'Minutes are estimated at about 4 an over, not clocked.' : 'Minutes follow the pace of this match.'} <button type="button" class="linkish" data-action="open-lab">Behind the numbers</button></p>`;
   }
 
   // ---------- what's coming: observed and predicted tension ----------
@@ -80,7 +86,8 @@
     const pt = (k, t) => `${x(k).toFixed(1)},${y(t).toFixed(1)}`;
     const band = path.length ? `M${pt(here, st.tension)} ${path.map((p) => `L${pt(p.k, p.high)}`).join(' ')} ${path.slice().reverse().map((p) => `L${pt(p.k, p.low)}`).join(' ')} Z` : '';
     // The best time to watch: the plan's if there is a budget, else the likeliest tense stretch.
-    const w = v.plan && v.plan.windows && v.plan.windows.length ? v.plan.windows[v.plan.windows.length - 1] : f.window.found ? f.window : null;
+    const planned = v.plan && v.plan.windows && v.plan.windows.length > 0;
+    const w = planned ? v.plan.windows[v.plan.windows.length - 1] : f.window.found ? f.window : null;
     let shade = '';
     if (w) {
       const a = Math.max(here, (w.from.inn - 1) * 120 + (w.from.over - 1) * 6);
@@ -96,7 +103,7 @@
     const h = f.horizons[2];
     return `
       <div class="fc" data-chart="${id}">
-        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tension so far and forecast. Now ${st.tension}. Over the next ${h.covered} balls it is forecast to average between ${Math.round(h.low)} and ${Math.round(h.high)}, with a ${pct(h.reach)} chance of reaching 70.">
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tension so far and forecast. Now ${st.tension}. Over the next ${plural(h.covered, 'ball')} it is forecast to average between ${Math.round(h.low)} and ${Math.round(h.high)}, with ${X.aPct(h.reach)} chance of reaching 70.">
           ${shade}${grid}${hot}
           <path class="fc-band" d="${band}"/>
           ${path.length ? `<polyline class="fc-mid" points="${pt(here, st.tension)} ${path.map((p) => pt(p.k, p.median)).join(' ')}"/>` : ''}
@@ -115,7 +122,7 @@
         <span><i class="k-seen"></i>Tension so far</span>
         <span><i class="k-mid"></i>Forecast</span>
         <span><i class="k-band"></i>8 in 10 futures</span>
-        ${shade ? `<span><i class="k-window"></i>${v.plan ? 'Best use of your time' : 'Likeliest tense stretch'}</span>` : ''}
+        ${shade ? `<span><i class="k-window"></i>${planned ? 'Best use of your time' : 'Likeliest tense stretch'}</span>` : ''}
       </div>`;
   }
   function ahead(c) {
@@ -128,8 +135,8 @@
       <div class="card-head"><h2 class="card-title">What's coming</h2><span class="meta">${c.stale ? '<span class="stale">updating</span>' : 'forecast, not fact'}</span></div>
       ${forecast(c, 'ahead')}
       <h3 class="sub-title chances-title">Chance it turns tense</h3>
-      <div class="chances">${f.horizons.map((h, i) => `<div><span>${names[i]}</span><b>${pct(h.reach)}</b></div>`).join('')}</div>
-      <p class="fine">${w.found ? `Likeliest tense stretch: ${w.from.slot === w.to.slot ? esc(overName(w.from, v.st)) : `overs ${w.from.over} to ${w.to.over}${w.from.inn !== v.st.inn ? ' of the chase' : ''}`}.` : 'No stretch stands out as likely to be tense.'} ${f.critical.balls ? `${pct(f.critical.chance)} of futures have a properly tense phase.` : ''}</p>`;
+      <div class="chances">${f.horizons.map((h, i) => `<div><span>${names[i]}</span><b>${chance(h.reach)}</b></div>`).join('')}</div>
+      <p class="fine">${w.found ? `Likeliest tense stretch: ${w.from.slot === w.to.slot ? esc(overName(w.from, v.st)) : `overs ${w.from.over} to ${w.to.over}${w.from.inn !== v.st.inn ? ' of the chase' : ''}`}.` : 'No stretch stands out as likely to be tense.'} “Turns tense” means tension reaches 70 after at least one ball.${f.critical.balls ? ` It stays there for three balls running at some point in ${pct(f.critical.chance)} of futures.` : ''}${f.closeFinish ? ` Chance of a close finish: ${chance(f.closeFinish.chance)}.` : ''}</p>`;
   }
 
   // One pointer readout for every forecast chart.
@@ -175,7 +182,8 @@
         ${tile(`${esc(T[match.chase].short)} to win`, pct(st.wp), `${esc(T[match.first].short)} ${pct(1 - st.wp)}`, 'now')}
         ${tile('Match tension', st.tension, 'the same for everyone', 'now')}
         ${tile('Viewing value', v.value.value, 'next two overs', 'you')}
-        ${tile('Turns tense within 18 balls', pct(h[2].reach), `±${Math.max(1, Math.round(196 * h[2].reachError))} from sampling`, 'pred')}
+        ${tile(`Turns tense within ${plural(h[2].covered, 'ball')}`, chance(h[2].reach), `±${Math.max(1, Math.round(196 * h[2].reachError))} from sampling`, 'pred')}
+        ${f.closeFinish ? tile('Close finish', chance(f.closeFinish.chance), 'by 8 runs or fewer, or 4 balls or fewer left', 'pred') : ''}
       </div>
       <p>${esc(why.text)} ${esc(win.text)}</p>
       <p>${esc(val.text)}</p>
@@ -184,8 +192,8 @@
         <div><h4>What makes it good for you</h4>${v.value.reasons.length ? `<ul class="bars">${v.value.reasons.slice(0, 5).map((x) => bar(x.label, x.share / v.value.reasons[0].share, `${Math.round(100 * x.share)} pts`)).join('')}</ul>` : '<p class="empty">Nothing you care about is on just now.</p>'}</div>
       </div>
       ${forecast(c, 'lab', true)}
-      ${table(['Looking ahead', 'Average', '8 in 10 futures', 'Peak', 'Reaches 70', 'Stays there'], h.map((x) => ({ cells: [`${x.covered} balls`, Math.round(x.mean), `${Math.round(x.low)} to ${Math.round(x.high)}`, Math.round(x.peak), pct(x.reach), pct(x.critical)] })))}
-      <p class="fine">“Stays there” means 70 or more for three balls running. The range is how differently the match could go. It is not a confidence interval.</p>`;
+      ${table(['Looking ahead', 'Average', '8 in 10 futures', 'While it’s on', 'Peak', 'Reaches 70', 'Phase starts', 'Phase completes'], h.map((x) => ({ cells: [plural(x.covered, 'ball'), Math.round(x.mean), `${Math.round(x.low)} to ${Math.round(x.high)}`, Math.round(x.meanPlayed), Math.round(x.peak), chance(x.reach), chance(x.phaseStarts), chance(x.phaseCompletes)] })))}
+      <p class="fine">“Average” counts 0 for any balls after the match has ended; “while it’s on” leaves them out. A phase is 70 or more for three legal balls running: it can start inside the stretch and complete after it. The range is how differently the match could go. It is not a confidence interval.</p>`;
   }
 
   function labTime(c) {
@@ -194,19 +202,20 @@
     if (!p) return '<p>No viewing limit is set, so there is nothing to ration. Set one in Settings and Dip In plans the best use of it.</p>';
     const x = X.plan(match, v);
     const st = v.st;
-    const act = { WATCH_NOW: 'Keep watching', NOTIFY_AND_RETURN: 'Watch now', WAIT: p.why === 'budget' ? 'Time used up' : 'Save your time' }[p.action];
+    const act = { WATCH_NOW: 'Keep watching', NOTIFY_AND_RETURN: 'Watch now', WAIT: p.why === 'budget' ? 'Time used up' : c.mode === 'watching' ? 'You can go' : 'Save your time' }[p.action];
     const slots = (p.byOver || []).filter((s) => s.watch > 0.005);
     const cols = (p.byOver || []).length ? `<div class="over-cols" role="img" aria-label="How often the plan has you watching each over to come">${p.byOver.map((s) => `<span title="${s.slot < 20 ? 'First innings' : 'Chase'} over ${(s.slot % 20) + 1}: ${pct(s.watch)}"><i style="height:${(100 * s.watch).toFixed(0)}%"></i><em>${(s.slot % 20) + 1}</em></span>`).join('')}</div>` : '';
     return `
       <div class="tiles">
         ${tile('Do this', act, p.session ? `for ${about(p.session)}` : p.next ? `back around ${overName(p.next, st)}` : '', 'pred')}
-        ${tile('Viewing time', `${Math.round(b.left)} min`, `${Math.round(b.used)} used of ${b.total}`)}
+        ${tile('Viewing time', b.usedUp ? 'Used up' : minsLeft(b.left), `${Math.round(b.used)} used of ${b.total}${b.over >= 1 ? ', over your limit' : ''}`)}
         ${tile('Pings', `${pings.used} of ${pings.limit}`, `${Math.max(0, pings.limit - pings.used)} left`)}
-        ${p.expected ? tile('Expected to use', `${Math.round(p.expected.minutes)} min`, `${pct(p.expected.unused)} chance nothing is worth it`, 'pred') : ''}
+        ${p.expected ? tile('Expected to use', `${Math.round(p.expected.minutes)} min`, `${chance(p.expected.unused)} chance nothing is worth it`, 'pred') : ''}
+        ${p.absence ? tile('Missing something first', chance(p.absence.risk), p.absence.risk <= v.risk.tolerance ? `within the ${pct(v.risk.tolerance)} you accept` : `over the ${pct(v.risk.tolerance)} you accept`, 'pred') : ''}
       </div>
       <p>${esc(x.text)}</p>
       ${slots.length ? `<h4>How often the plan has you watching each over</h4>${cols}` : ''}
-      ${p.values ? `<p class="fine">Worth of watching now ${n1(p.values.watch)}, of waiting ${n1(p.values.skip)}, in minutes of perfect cricket. A call-back costs you ${n1(p.pingCost)}. The plan is worked out again as the match moves.</p>` : ''}`;
+      ${p.values && Number.isFinite(p.values.watch) ? `<p class="fine">Worth of watching now ${n1(p.values.watch)}, of waiting ${n1(p.values.skip)}, in minutes of perfect cricket. A call-back costs you ${n1(p.pingCost)}. The plan is worked out again as the match moves.</p>` : ''}`;
   }
 
   function labLeave(c) {
@@ -220,7 +229,7 @@
     const kinds = r.kinds;
     return `
       <p>${esc(X.leave(c.match, v).text)}</p>
-      <div class="fc-static"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chance of missing something by minutes away. It passes ${pct(r.tolerance)} at about ${Math.round(r.safe.minutes)} minutes.">
+      <div class="fc-static"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Chance of missing something by minutes away. It passes ${pct(r.tolerance)} at about ${plural(Math.round(r.safe.minutes), 'minute')}.">
         ${[0, 0.25, 0.5, 0.75, 1].map((p) => `<line class="grid" x1="${X0}" x2="${X1}" y1="${y(p)}" y2="${y(p)}"/><text x="${X0 - 6}" y="${y(p) + 3.5}" text-anchor="end">${100 * p}%</text>`).join('')}
         ${[0, 5, 10, 15, 20, 25, 30].map((m) => `<text x="${x(m)}" y="${Y1 + 15}" text-anchor="middle">${m}</text>`).join('')}
         <text x="${(X0 + X1) / 2}" y="${H - 6}" text-anchor="middle">minutes away</text>
@@ -228,7 +237,7 @@
         <polyline class="fc-risk" points="${pts}"/>
         <circle class="fc-dot accent" cx="${x(s).toFixed(1)}" cy="${y(Risk.at(r, s)).toFixed(1)}" r="5"/>
       </svg></div>
-      ${table(['Away for', 'Anything'].concat(kinds.map((k) => X.SHORT[k])), r.options.map((o) => ({ cells: [`${o.minutes} min`, `<b>${pct(o.risk)}</b>`].concat(kinds.map((k) => pct(o.by[k]))) })))}
+      ${table(['Away for', 'Anything'].concat(kinds.map((k) => X.SHORT[k])), r.options.map((o) => ({ cells: [`${o.minutes} min`, `<b>${chance(o.risk)}</b>`].concat(kinds.map((k) => chance(o.by[k]))) })))}
       <p class="fine">“Anything” counts a future once however much happens in it, so it is less than the kinds added up. A big swing is 20 points of win chance since you left; a set batter has 30 or more.</p>`;
   }
 
@@ -236,24 +245,24 @@
     const { whatif: w, view: v, match } = c;
     const chips = What.SCENARIOS.map((s) => `<button type="button" data-action="whatif" data-id="${s.id}" aria-pressed="${!!w && w.scenario.id === s.id}">${esc(s.label)}</button>`).join('');
     let out = '<p class="empty">Pick something that hasn’t happened, to see what it would change.</p>';
-    if (w && !w.possible) out = `<p class="empty">${esc(w.why)}</p>`;
+    if (w && !w.possible) out = `<p class="empty">${w.kind === 'ends early' ? 'It would be over first.' : 'Not from here.'} ${esc(w.why)}</p>`;
     else if (w) {
       const T = match.info.teams;
       const bat = w.state.bat;
       const of = (wp) => pct(bat === match.chase ? wp : 1 - wp);
-      const go = (s) => (s.over ? 'match over' : s.inningsOver ? 'innings over' : s.safe.minutes < 1 ? 'stay' : s.safe.untilEnd ? 'till the end' : `${Math.floor(s.safe.minutes)} min`);
+      const go = (s) => (s.over ? 'match over' : s.inningsOver ? 'innings over' : s.safe.anyBall ? 'stay' : s.safe.untilEnd ? 'till the end' : `${Math.floor(s.safe.minutes)} min`);
       const win = (s) => (s.over || !s.window || !s.window.found ? 'none' : `overs ${s.window.from.over} to ${s.window.to.over}`);
       const score = (s) => `${s.total}/${s.wkts} (${E.oversLabel(s.legal)})`;
       out = `<p>${esc(window.DipAsk.whatIf(match, w))}</p>
         ${table(['', 'As it stands', 'If it happened'], [
           ['Score', score(w.now), score(w.then)], [`${esc(T[bat].short)} to win`, of(w.now.wp), of(w.then.wp)], ['Tension', w.now.tension, w.then.over ? 'over' : w.then.tension],
-          ['Turns tense within 18 balls', pct(w.now.reach18), pct(w.then.reach18)], ['Safe to step away', go(w.now), go(w.then)], ['Likeliest tense stretch', win(w.now), win(w.then)],
+          ['Turns tense within 18 balls', chance(w.now.reach18), w.then.over ? 'over' : chance(w.then.reach18)], ['Safe to step away', go(w.now), go(w.then)], ['Likeliest tense stretch', win(w.now), win(w.then)],
         ].map((cells) => ({ cells })), 'hypo')}
-        <p class="fine">Hypothetical. By itself, this happens in ${w.likelihood == null ? 'few' : pct(w.likelihood)} of simulated futures.</p>`;
+        <p class="fine">Hypothetical. ${w.likelihood == null ? '' : `Exactly this happens by itself in ${pct(w.likelihood)} of simulated futures${w.loose ? `, and ${esc(w.loose.label)} in ${pct(w.loose.chance)}` : ''}. `}${w.then.over ? '' : `The change in turning tense is good to about ±${Math.max(1, Math.round(196 * w.change.reach18Error))} points.`}</p>`;
     }
     const r = What.runsToRegain(v.st, v.bundle);
     const who = match.info.teams[v.st.bat].short;
-    const regain = !r.possible || r.ahead || r.runs == null ? '' : `<p>${esc(who)} need about <b>${r.runs}</b> off the next ${plural(r.balls, 'ball')} without losing a wicket to get back to 50-50. They manage it in ${pct(r.likelihood)} of futures.</p>`;
+    const regain = !r.possible || r.ahead || r.runs == null ? '' : `<p>${esc(who)} need about <b>${r.runs}</b> off the next ${plural(r.balls, 'ball')} without losing a wicket to get back to 50-50. They manage that in ${pct(r.likelihood)} of futures.</p>`;
     return `<div class="chips">${chips}</div>${out}${regain}`;
   }
 
@@ -291,7 +300,7 @@
     const p0 = (v) => `${Math.round(100 * v)}%`;
     const seg = Object.keys(bench.budgets).map((k) => `<button type="button" data-action="bench" data-budget="${k}" aria-pressed="${String(k) === String(b.budget)}">${k} min</button>`).join('');
     return `
-      <p>Tested on <b>${bench.matches.toLocaleString('en-US')} T20 matches</b> from ${esc(bench.from)} to ${esc(bench.to)} that none of the models had seen. They were fitted on matches up to 2022 and tuned on 2023. Viewers are simulated; no real people were tested.</p>
+      <p>Tested on <b>${bench.matches.toLocaleString('en-US')} T20 matches</b> from ${esc(bench.from)} to ${esc(bench.to)}. None of them was used to fit the models, which stop at ${esc(bench.fittedTo)}, or to choose the settings, which come from ${esc(bench.tunedOn)}. Viewers are simulated; no real people were tested.</p>
       <div class="cols">
         ${calibration('Chance of missing something in 10 minutes', bench.calibration.miss10, 'On the line is perfect. Bigger dots are more forecasts.')}
         ${calibration('Chance of turning tense within 18 balls', bench.calibration.reach18, `Average gap: ${(100 * bench.calibration.reach18Error).toFixed(1)} points. For missing something: ${(100 * bench.calibration.miss10Error).toFixed(1)}.`)}
@@ -350,6 +359,8 @@
       <div class="set-group"><h3>Time I have to watch</h3>
         ${seg('budget', [[15, '15'], [30, '30'], [45, '45'], [60, '60'], ['none', 'No limit']], p.budget == null ? 'none' : p.budget, 'Minutes to watch')}
         <form class="leave-custom" data-form="budget"><label for="bud-min">Or</label><input id="bud-min" name="m" type="number" inputmode="numeric" min="1" max="240" placeholder="20" value="${p.budget != null && ![15, 30, 45, 60].includes(p.budget) ? p.budget : ''}"><span>minutes</span><button type="submit" class="mini">Set</button></form>
+        ${p.budget == null ? '' : `<h4>When it runs out</h4>${seg('strict', [[false, 'Let me decide'], [true, 'Stop there']], p.strict, 'When your time runs out')}
+        <p class="fine">${p.strict ? 'Dip In stops suggesting cricket, and only the innings break and the result will ping you.' : 'Dip In says so and counts the minutes over. It may still ping for a live last over.'} The innings break never counts.</p>`}
       </div>
       <div class="set-group"><h3>What kind of fan are you?</h3>
         <div class="choices two">${Object.entries(Fan.PROFILES).map(([id, x]) => `<button type="button" class="choice" data-action="profile" data-id="${id}" aria-pressed="${fan.profile === id}"><b>${esc(x.label)}</b><small>${esc(x.hint)}</small></button>`).join('')}</div>
@@ -364,7 +375,8 @@
         <p class="fine">${p.smart ? 'Smart pings look ahead, know your time and taste, and explain themselves.' : 'Classic pings react to the match as it stands, the same for everyone.'}</p>
         ${p.smart ? `${seg('sensitivity', [['low', 'Fewer'], ['normal', 'Normal'], ['high', 'More']], p.sensitivity, 'How many pings')}
         <details class="more"${c.open.limits ? ' open' : ''} data-open="limits"><summary>Limits</summary>
-          <h4>Most pings in a match</h4>${seg('maxPings', [[2, '2'], [4, '4'], [6, '6'], [10, '10']], p.maxPings, 'Most pings')}
+          <h4>Most pings in a match</h4>${seg('maxPings', [[2, '2'], [4, '4'], [6, '6'], [10, '10'], [20, '20']], p.maxPings, 'Most pings')}
+          <p class="fine">Counts calls to watch and news while you’re away. The innings break and the result are extra, and the last one is kept for calling you to watch.</p>
           <h4>Shortest visit worth it</h4>${seg('minSession', [[4, '4 min'], [8, '8 min'], [12, '12 min']], p.minSession, 'Shortest visit')}
         </details>` : ''}
       </div>

@@ -14,6 +14,7 @@
   const Ask = window.DipAsk;
   const What = window.DipWhatIf;
   const Risk = window.DipRisk;
+  const Session = window.DipSession;
   const Views = window.DipViews;
   const $ = (id) => document.getElementById(id);
 
@@ -61,6 +62,7 @@
     OPEN_FROM = Math.max(0, overEnd(1, 14));
     OPEN_AT = overEnd(2, 8);
     if (OPEN_AT <= OPEN_FROM) OPEN_AT = LAST;
+    if (!INFO.teams[S.prefs.team]) S.prefs.team = 'neutral'; // the side they support isn't in this match
     const place = INFO.city || INFO.venue;
     $('match-title').textContent = `${name(1)} v ${name(2)} · ${INFO.event || 'T20'}${place ? ` · ${place}` : ''}`;
     $('sim-pill').hidden = !INFO.badge;
@@ -81,7 +83,8 @@
     { id: 'overs', short: 'big overs', label: 'Big overs and fifties', hint: 'Overs of 18 or more, 50s and 100s' },
     { id: 'breaks', short: 'innings break and result', label: 'Innings break and result', hint: 'When the target is set and when it ends' },
   ];
-  const VERDICT = { watch_now: 'Watch now', worth_a_look: 'Worth a look', relax: 'Safe to step away' };
+  // What the meter says about this moment. How long it is safe to leave is another question, and only intel/risk.js answers it.
+  const VERDICT = { watch_now: 'Watch now', worth_a_look: 'Worth a look', relax: 'Quiet for now' };
   const MARK = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle class="mk-ball" cx="16" cy="11" r="6"/><path class="mk-wave" d="M3 23c4.5 0 4.5-5 9-5s4.5 5 9 5 4.5-5 8-5"/></svg>';
   const ICON = {
     away: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>',
@@ -110,10 +113,10 @@
     fired: [],
     prefs: {
       match: 'demo', lang: 'en', team: 'neutral', groups: { tense: true, wickets: true, overs: false, breaks: true },
-      smart: true, budget: 30, minSession: 4, maxPings: 6, tolerance: Risk.TOLERANCE, sensitivity: 'normal', runs: 1000, fan: Fan.create('casual'),
+      smart: true, budget: Session.RANGE.budget[2], strict: false, minSession: Session.RANGE.minSession[2], maxPings: Session.RANGE.pings[2], tolerance: Risk.TOLERANCE, sensitivity: 'normal', runs: 1000, fan: Fan.create('casual'),
     },
     chat: [], chatBusy: false, chatCtl: null,
-    used: 0,            // minutes of the viewing budget spent
+    session: null,      // minutes, visits and call-backs so far (intel/session.js)
     view: null,         // what intel/ made of the latest ball it finished
     notifier: null,
     left: null,         // the view when the fan stepped away, to look back on
@@ -126,13 +129,16 @@
     try {
       const saved = JSON.parse(localStorage.getItem('dipin.prefs') || 'null');
       if (saved) {
-        if (saved.match) S.prefs.match = saved.match;
-        if (saved.lang) S.prefs.lang = saved.lang;
-        if (saved.team) S.prefs.team = saved.team;
-        if (saved.groups) Object.assign(S.prefs.groups, saved.groups);
-        const num = (k, lo, hi) => { if (Number.isFinite(saved[k])) S.prefs[k] = Math.min(hi, Math.max(lo, saved[k])); };
-        num('budget', 1, 240); num('minSession', 4, 30); num('maxPings', 1, 20); num('tolerance', 0.01, 0.9); num('runs', 100, 5000);
+        // Storage can hold anything: take only values that make sense.
+        if (typeof saved.match === 'string') S.prefs.match = saved.match;
+        if (saved.lang === 'en' || saved.lang === 'hinglish') S.prefs.lang = saved.lang;
+        if (typeof saved.team === 'string') S.prefs.team = saved.team;
+        for (const g of GROUPS) if (saved.groups && typeof saved.groups[g.id] === 'boolean') S.prefs.groups[g.id] = saved.groups[g.id];
+        for (const [k, rule] of [['budget', 'budget'], ['minSession', 'minSession'], ['maxPings', 'pings'], ['tolerance', 'tolerance'], ['runs', 'runs']]) if (Number.isFinite(saved[k])) S.prefs[k] = Session.fit(rule, saved[k]);
+        S.prefs.maxPings = Math.max(1, Math.floor(S.prefs.maxPings));
+        S.prefs.runs = Math.max(100, Math.floor(S.prefs.runs));
         if (saved.budget === null) S.prefs.budget = null;
+        if (saved.strict === true) S.prefs.strict = true;
         if (saved.smart === false) S.prefs.smart = false;
         if (Notify.SENSITIVITY[saved.sensitivity]) S.prefs.sensitivity = saved.sensitivity;
         if (saved.fan) S.prefs.fan = Fan.revive(saved.fan);
@@ -157,6 +163,7 @@
   const clock = (d) => E.clockLabel(d.t, INFO.start);
   const perspective = () => (S.prefs.team === BAT1 ? BAT1 : BAT2); // neutral fans see the chasing side
   const chanceOf = (d, side) => (side === BAT2 ? d.wp : 1 - d.wp);
+  const missedBalls = (f) => `the ${f.ballsMissed === 1 ? 'ball' : `${f.ballsMissed} balls`} you missed`;
   const minutesBetween = (a, b) => Math.max(0, Math.round(B[b].t - B[a].t));
   function scoreAt(i) {
     const d = B[i];
@@ -174,13 +181,15 @@
   }
 
   // ---------- thinking ahead ----------
-  const budgetLeft = () => (S.prefs.budget == null ? null : Math.max(0, S.prefs.budget - S.used));
-  const pingsUsed = () => S.notifier.history.filter((h) => !h.always && h.mode === 'away').length;
-  function settingsFor(more) {
+  const budgetLeft = () => Session.left(S.session);
+  const rulesFrom = (p) => ({ budget: p.budget, strict: p.strict, minSession: p.minSession, pings: p.maxPings });
+  function policy(more) {
     const p = S.prefs;
     p.fan.team = p.team === 'neutral' ? null : p.team;
-    return Object.assign({ fan: p.fan, runs: p.runs, tolerance: p.tolerance, budget: budgetLeft(), minSession: p.minSession, pings: Math.max(0, p.maxPings - pingsUsed()), watching: false }, more);
+    return Object.assign({ session: S.session, notifier: S.notifier, fan: p.fan, tolerance: p.tolerance, runs: p.runs, groups: p.groups }, more);
   }
+  // What the engines are told: the fan's settings, and whether they really are watching.
+  const settingsFor = (more) => Object.assign(Brain.settingsOf(policy()), more);
   /* Watching, the work is done in slices between frames and dropped if a newer
      ball arrives first, so a slow phone never stutters. The page keeps showing
      the last finished view, marked with the ball it belongs to. */
@@ -199,12 +208,14 @@
     if (!fresh) return;
     dropped = 0;
     S.view = view;
+    Session.shown(S.session, view.plan);
     S.whatif = S.whatif ? explore(S.whatif.scenario) : null;
     renderIntel();
   }
   function thinkNow(more) {
-    job = null;
+    job = null; // an answer still being worked out is for an older question
     S.view = Brain.think(M, S.cursor, settingsFor(more));
+    Session.shown(S.session, S.view.plan);
     return S.view;
   }
   const stale = () => !S.view || S.view.idx !== S.cursor;
@@ -230,7 +241,7 @@
     const h = v.forecast.horizons;
     return {
       note: 'Predictions from a simulator. Present them as chances, never as things that have happened.',
-      chance_it_turns_tense: { next_6_balls: Why.pct(h[0].reach), next_12_balls: Why.pct(h[1].reach), next_18_balls: Why.pct(h[2].reach) },
+      chance_it_turns_tense: { next_6_balls: Why.chance(h[0].reach), next_12_balls: Why.chance(h[1].reach), next_18_balls: Why.chance(h[2].reach) },
       safe_to_step_away: Why.leave(M, v).text, when_to_come_back: Why.back(M, v).text,
       viewing_plan: Why.plan(M, v).text, viewing_minutes_left: budgetLeft() == null ? 'no limit' : Math.round(budgetLeft()),
       value_for_this_fan: Why.value(M, v).text,
@@ -257,7 +268,7 @@
     };
     if (s.inn === 2) {
       Object.assign(o, {
-        target: M.target, need: `${s.need} off ${s.ballsLeft} balls`, required_rate: s.rrr,
+        target: M.target, need: `${s.need} off ${Why.plural(s.ballsLeft, 'ball')}`, required_rate: s.rrr,
         first_innings: `${name(1)} ${FIRST.total}/${FIRST.wkts} in ${FIRST.overs.replace(/\.0$/, '')} overs`,
         first_innings_top_batters: FIRST.topBatters.map((b) => `${b.name} ${b.runs}${b.out ? '' : '*'} (${b.balls})`),
         first_innings_top_bowlers: FIRST.topBowlers.map((b) => `${b.name} ${b.figures}`),
@@ -276,8 +287,8 @@
       : 'Write in plain, simple English.';
   }
   function fanRule() {
-    if (S.prefs.team === 'neutral') return 'The fan does not support either side.';
-    return `The fan supports ${team(S.prefs.team).name}. Say plainly whether the news is good or bad for them.`;
+    const mine = team(S.prefs.team);
+    return mine ? `The fan supports ${mine.name}. Say plainly whether the news is good or bad for them.` : 'The fan does not support either side.';
   }
   function catchUpPrompt(f, job) {
     const data = {
@@ -391,7 +402,7 @@
     S.cursor++;
     const d = B[S.cursor];
     const p = B[S.cursor - 1];
-    if (S.mode === 'watching' && p.inn === d.inn) S.used += d.t - p.t; // the innings break is free
+    Session.pass(S.session, p, d);
     if (S.prefs.smart) { smartPing(); if (S.cursor >= LAST) S.playing = false; return; }
     for (const a of d.alerts) {
       if (!S.prefs.groups[a.group]) continue;
@@ -404,17 +415,14 @@
     }
     if (S.cursor >= LAST) S.playing = false;
   }
-  /* Smart pings. Away, every ball is thought through before deciding; watching,
-     only things that happened are worth a note on screen. */
+  /* Smart pings: the whole policy for one ball is Brain.react, the same one the
+     backtest scores. A ball that cannot be forecast still gets its news. */
   function smartPing() {
     const away = S.mode === 'away';
-    const v = away ? thinkNow({ runs: Math.min(300, S.prefs.runs) }) : null;
-    if (v && v.unavailable) return;
-    const { sent } = Notify.consider(S.notifier, {
-      match: M, st: v ? v.st : window.DipState.at(M, S.cursor), forecast: v ? v.forecast : null, value: v && !v.st.over ? v.value : null, plan: v ? v.plan : null,
-      fan: S.prefs.fan, mode: S.mode, budget: budgetLeft(), groups: S.prefs.groups, tolerance: S.prefs.tolerance,
+    const { view, sent } = Brain.react(M, S.cursor, policy({
       returnBy: away && S.prefs.budget == null && S.away.safe >= 3 ? S.away.returnBy : null, returnTold: S.lockNotes.some((r) => r.alert.kind === 'safeend'),
-    });
+    }));
+    if (view) { job = null; S.view = view; }
     if (!sent) return;
     const rec = { idx: S.cursor, alert: sent, away };
     S.fired.push(rec);
@@ -462,11 +470,13 @@
     S.left = S.view;
     const safe = S.view.risk && S.view.risk.safe ? S.view.risk.safe.minutes : 0;
     S.mode = 'away';
+    Session.leave(S.session);
     S.away = { from: S.cursor, safe, returnBy: B[S.cursor].t + safe };
     S.near = 0;
     S.lockNotes = [];
     S.pending = null;
     acc = 0;
+    thinkNow({ runs: Math.min(Brain.AWAY_RUNS, S.prefs.runs) }); // away now, so coming back costs a ping and a minute
     render();
     const back = $('lock').querySelector('[data-action="come-back"]');
     if (back) back.focus();
@@ -479,6 +489,7 @@
     const from = S.away.from;
     const to = S.cursor;
     S.mode = 'watching';
+    Session.watch(S.session, !!rec && (note != null || S.cursor - rec.idx <= 12) && rec.alert.role === 'call'); // a visit we asked for should be worth making
     S.away = null;
     S.near = 0;
     acc = 0;
@@ -490,7 +501,7 @@
     Object.assign(S, {
       cursor: OPEN_AT, playing: true, mode: 'watching', away: null, near: 0, lockNotes: [],
       pending: { from: OPEN_FROM, to: OPEN_AT }, catchUp: null, windows: [{ from: OPEN_FROM, to: OPEN_AT }], chat: [],
-      used: 0, view: null, lastAway: null, whatif: null, custom: null,
+      session: Session.create(rulesFrom(S.prefs), 'watching'), view: null, lastAway: null, whatif: null, custom: null,
     });
     S.notifier = Notify.create({ limit: S.prefs.maxPings, sensitivity: S.prefs.sensitivity });
     seedFired();
@@ -571,7 +582,7 @@
       const mins = minutesBetween(S.pending.from, S.pending.to);
       welcome = `
         <div class="back-card">
-          <p><strong>You've been away for ${mins} minutes</strong>You left at ${esc(scoreAt(S.pending.from))} and missed ${S.pending.to - S.pending.from} balls${B[S.pending.from].inn !== B[S.pending.to].inn ? ', including the innings break' : ''}.</p>
+          <p><strong>You've been away for ${Why.plural(mins, 'minute')}</strong>You left at ${esc(scoreAt(S.pending.from))} and missed ${Why.plural(S.pending.to - S.pending.from, 'ball')}${B[S.pending.from].inn !== B[S.pending.to].inn ? ', including the innings break' : ''}.</p>
           <button class="btn btn-primary" type="button" data-action="catch-up">${ICON.back}Catch me up</button>
         </div>`;
     }
@@ -608,9 +619,9 @@
     if (!c) { $('catchup').innerHTML = ''; return; }
     const f = c.facts;
     const srcLabel = { claude: 'Written by Claude', server: 'Written by AI', local: 'Built-in summary' }[c.source];
-    const head = `<div class="cu-head"><span class="cu-meta">While you were away · <b>${f.minutesAway}</b> min · <b>${f.ballsMissed}</b> balls</span>${c.status === 'done' ? `<span class="src ${c.source === 'local' ? '' : 'claude'}">${srcLabel}</span>` : ''}</div>`;
+    const head = `<div class="cu-head"><span class="cu-meta">While you were away · <b>${f.minutesAway}</b> min · <b>${f.ballsMissed}</b> ${f.ballsMissed === 1 ? 'ball' : 'balls'}</span>${c.status === 'done' ? `<span class="src ${c.source === 'local' ? '' : 'claude'}">${srcLabel}</span>` : ''}</div>`;
     if (c.status === 'loading') {
-      $('catchup').innerHTML = `<div class="card catchup">${head}<p class="fine">Reading the ${f.ballsMissed} balls you missed…</p><div class="skeleton"><i></i><i></i><i></i></div></div>`;
+      $('catchup').innerHTML = `<div class="card catchup">${head}<p class="fine">Reading ${missedBalls(f)}…</p><div class="skeleton"><i></i><i></i><i></i></div></div>`;
       return;
     }
     const d = c.data;
@@ -641,12 +652,12 @@
         ${head}
         <h2 class="cu-headline">${esc(d.headline)}</h2>
         <ul class="cu-lines">${lines}</ul>
-        <div class="cu-verdict ${d.verdict}"><b>${VERDICT[d.verdict]}</b><span>${esc(d.verdict_reason || '')}</span></div>
+        <div class="cu-verdict ${d.verdict}"><b>${f.now.matchOver ? 'Match over' : VERDICT[d.verdict]}</b><span>${esc(d.verdict_reason || '')}</span></div>
         <div class="cu-swing"><span>${team(side).short} win chance <b>${ch(c.from)}% → ${ch(c.to)}%</b></span>${spark(c.from, c.to, side)}</div>
         ${moments}${looked}${next}
         <p class="fine">${c.source === 'local'
           ? "Live AI isn't connected in this view, so this summary comes from Dip In's built-in templates."
-          : `Written from the ${f.ballsMissed} balls you missed. Every number comes from the match data.`}</p>
+          : `Written from ${missedBalls(f)}. Every number comes from the match data.`}</p>
       </div>`;
   }
 
@@ -785,7 +796,7 @@
     const foot = `${ended ? '<p class="lock-end">The match has finished.</p>' : ''}<button type="button" class="btn btn-primary" data-action="come-back">I'm back, catch me up</button>`;
     setHtml('lock-clock', `<b>${clock(d).replace(/ (AM|PM)$/, '')}</b><span>${esc(INFO.dateLabel)}</span>`);
     setHtml('lock-score', lockScore(s));
-    setHtml('lock-status', `Away for <b>${mins} min</b> · ${balls} balls bowled<br>Dip In is following ${esc(name(1))} v ${esc(name(2))} for you${lockPlan(ended)}`);
+    setHtml('lock-status', `Away for <b>${mins} min</b> · ${Why.plural(balls, 'ball')} bowled<br>Dip In is following ${esc(name(1))} v ${esc(name(2))} for you${lockPlan(ended)}`);
     setHtml('lock-notes', notes);
     setHtml('lock-foot', `${foot}${ended ? '' : '<p class="fine">The match keeps going while you\'re away. In this demo it runs fast, and slower for a few balls after a ping that calls you back.</p>'}`);
   }
@@ -795,14 +806,14 @@
     const v = S.view;
     if (ended || !S.prefs.smart || !v || v.unavailable || v.st.over) return '';
     const left = budgetLeft();
-    if (left != null && left < 1) return '<br>Your viewing time is used up, so only the result will ping';
+    if (Session.usedUp(S.session)) return `<br>Your viewing time is used up, so only ${S.prefs.strict ? 'the innings break and the result' : 'a live last over or the result'} will ping`;
     const b = Why.back(M, v);
-    if (b.when && b.when !== 'now') return `<br>Saving your ${left == null ? 'attention' : `${Math.round(left)} minutes`} for about ${esc(Why.overName(b.when, v.st))}`;
+    if (b.when && b.when !== 'now') return `<br>Saving your ${left == null ? 'attention' : Why.plural(Math.round(left), 'minute')} for about ${esc(Why.overName(b.when, v.st))}`;
     return '';
   }
 
   // ---------- the predictive cards ----------
-  const viewContext = () => ({ match: M, view: S.view, stale: stale(), budget: { total: S.prefs.budget, used: Math.min(S.used, S.prefs.budget || 0), left: budgetLeft() }, pick: S.pick, custom: S.custom });
+  const viewContext = () => ({ match: M, view: S.view, stale: stale(), budget: { total: Session.limit(S.session), used: S.session.spent, left: budgetLeft(), over: Session.over(S.session), usedUp: Session.usedUp(S.session), strict: S.prefs.strict }, mode: S.mode, pick: S.pick, custom: S.custom });
   function renderIntel() {
     const c = viewContext();
     const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('[data-form="leave"]');
@@ -812,7 +823,7 @@
   }
   function renderLab() {
     setHtml('lab-body', Views.lab(Object.assign(viewContext(), {
-      whatif: S.whatif, sent: S.fired, held: S.notifier.log, pings: { used: pingsUsed(), limit: S.prefs.maxPings }, runs: S.prefs.runs,
+      whatif: S.whatif, sent: S.fired, held: S.notifier.log, pings: { used: Notify.used(S.notifier), limit: S.prefs.maxPings }, runs: S.prefs.runs,
       bench: window.DIPIN_BENCH || null, benchBudget: S.benchBudget,
     })));
   }
@@ -882,7 +893,7 @@
     if (s.matchOver) qs = ['Who was the star of the match?', 'Where was the match won?', 'What is a free hit?'];
     else {
       qs = ['Can I leave for 10 minutes?', 'When should I come back?', `Can ${THE}${name(s.inn)} still win?`, 'What if a wicket falls next ball?', 'Which over will be the most exciting?', 'What are the chances of a close finish?'];
-      if (budgetLeft()) qs.push('How should I use my time?');
+      if (S.prefs.budget != null && !Session.usedUp(S.session)) qs.push('How should I use my time?');
       if (S.fired.some((r) => r.away && r.alert.checks)) qs.push('Why did I get that ping?');
       qs.push('Who is the danger man?', s.inn === 1 ? 'Explain DLS simply' : 'What do they need?');
     }
@@ -962,10 +973,12 @@
         const k = el.dataset.pref;
         const val = el.dataset.value;
         S.prefs[k] = val === 'none' ? null : val === 'true' ? true : val === 'false' ? false : Number.isFinite(Number(val)) ? Number(val) : val;
-        if (k === 'budget') S.used = 0; // a new budget starts now
+        if (k === 'budget') Session.refill(S.session, rulesFrom(S.prefs)); // a new budget starts now
         changed();
         break;
       }
+      case 'extend': Session.extend(S.session, Number(el.dataset.minutes)); changed(); break;
+      case 'refill': Session.refill(S.session, rulesFrom(S.prefs)); changed(); break;
       case 'open-ask': openSheet('ask'); break;
       case 'open-settings': openSheet('settings'); break;
       case 'close-sheets': closeSheets(); break;
@@ -987,6 +1000,7 @@
   });
   // A setting changed: save it, think again, and redraw.
   function changed() {
+    S.session.rules = Session.rules(rulesFrom(S.prefs));
     S.notifier.limit = S.prefs.maxPings;
     S.notifier.sensitivity = S.prefs.sensitivity;
     savePrefs();
@@ -1006,7 +1020,7 @@
     const n = Math.round(Number(ev.target.elements.m.value));
     if (!(n >= 1)) return;
     if (document.activeElement) document.activeElement.blur();
-    if (kind === 'budget') { S.prefs.budget = Math.min(240, n); S.used = 0; changed(); return; }
+    if (kind === 'budget') { S.prefs.budget = Session.fit('budget', n); Session.refill(S.session, rulesFrom(S.prefs)); changed(); return; }
     // How long am I away, in minutes, overs or balls?
     const unit = ev.target.elements.u.value;
     if (stale()) thinkNow();
@@ -1018,7 +1032,7 @@
       const r = Risk.forBalls(v.bundle, balls, v.risk.kinds);
       const to = Risk.pointAfter(v.st, balls);
       const top = Object.entries(r.by).sort((a, b) => b[1] - a[1])[0];
-      c.text = `${Why.cap(Why.plural(n, unit))} takes you to ${Why.overName(to, v.st)}, with a ${Why.pct(r.risk)} chance of missing something${top[1] >= 0.02 ? `, most likely ${Why.MOMENT[top[0]]} (${Why.pct(top[1])})` : ''}.`;
+      c.text = `${Why.cap(Why.plural(n, unit))} takes you to ${Why.overName(to, v.st)}, with ${Why.aPct(r.risk)} chance of missing something${top[1] >= 0.02 ? `, most likely ${Why.MOMENT[top[0]]} (${Why.chance(top[1])})` : ''}.`;
     }
     S.custom = c;
     S.pick = null;

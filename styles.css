@@ -117,7 +117,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .sim-pill {
   display: inline-flex; align-items: center; gap: 6px; border: 0; color: inherit;
   font: 700 11px/1 var(--font-display); font-stretch: 110%; letter-spacing: 0.08em; text-transform: uppercase;
-  padding: 5px 8px; border-radius: 6px; background: rgb(0 0 0 / 0.22);
+  padding: 5px 8px; min-height: 24px; border-radius: 6px; background: rgb(0 0 0 / 0.22);
 }
 .sim-pill svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 @media (hover: hover) { .sim-pill:hover { background: rgb(0 0 0 / 0.34); } }
@@ -532,6 +532,9 @@ main > section:empty { display: none; }
 .leave-opt.r-high::after, .leave-opt.r-veryhigh::after { background: var(--watch); }
 .leave-opt.r-veryhigh::after { width: 34px; }
 .leave-opt[aria-pressed="true"] { border-color: var(--ink); background: var(--surface-2); }
+.set-group > h4 { margin: 14px 0 8px; font-size: 14px; }
+.spent { margin-top: 14px; display: grid; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--ink); border-radius: 12px; font-size: 14px; }
+.spent p { margin: 0; }
 .leave-custom { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .leave-custom input, .leave-custom select { border: 1.5px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 10px; padding: 7px 10px; font: inherit; }
 .leave-custom input { width: 74px; }
@@ -635,7 +638,7 @@ main > section:empty { display: none; }
 .choices.two { grid-template-columns: 1fr 1fr; }
 .more { font-size: 14px; display: grid; gap: 8px; padding: 2px 2px 6px; }
 .slide { display: grid; grid-template-columns: 1fr 120px 30px; align-items: center; gap: 12px; padding: 7px 0; }
-.slide input { accent-color: var(--ink); width: 100%; }
+.slide input { accent-color: var(--ink); width: 100%; height: 24px; margin: -2px 0; } /* easier to touch, same row */
 .slide output { text-align: right; }
 .seg-wide button { white-space: nowrap; min-width: 0; }
 
