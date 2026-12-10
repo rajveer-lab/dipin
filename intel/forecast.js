@@ -2,6 +2,19 @@
 
      P(tension reaches 70 within H balls) = runs that reach it within H / all runs
 
+   Every figure counts legal balls, and these are different things:
+     reach           tension is 70 or more after at least one of the next H
+     phaseStarts     a tense phase (70 or more after three legal balls running)
+                     begins within the next H; it may end after them
+     phaseCompletes  its third ball also falls within the next H
+     mean            average tension over the next H, with 0 for any after the
+                     match has ended: how much is on over that stretch of time
+     meanPlayed      the same over the balls that are played: how tense it is
+                     while there is still a match
+     peak            the highest tension in the next H, averaged over the runs
+     closeFinish     the match is won by 8 runs or fewer, or with 4 balls or
+                     fewer to spare (intel/simulate.js)
+
    The bands are predictive: the middle 80% of simulated futures. They say how
    differently the match could go, not how sure we are of the model. The
    Monte Carlo error beside each chance says only how much a rerun would
@@ -13,7 +26,14 @@
   'use strict';
 
   const HORIZONS = [6, 12, 18];
-  const HOLD = 3;       // a critical phase: 70 or more for three legal balls running
+  const HOLD = 3;       // a tense phase: 70 or more after three legal balls running
+  /* The simulator plays every match with average sides, so finishes look closer
+     than they turn out: where it said 44%, 36% were close. The less cricket is
+     left, the less that matters, so the correction fades away as the match goes
+     on. Fitted on 2023 (tools/studies.js close). */
+  const FINISH = { shift: -1.136, slope: -0.71 };
+  const toCome = (st) => ((st.inningsOver ? 0 : st.ballsLeft) + (st.inn === 1 ? st.limits[1] : 0)) / (2 * E.BALLS); // of 40 overs, the share still to come
+  const finishChance = (p, left) => (p <= 0 || p >= 1 ? p : 1 / (1 + Math.exp(-(FINISH.shift * left + (1 + FINISH.slope * left) * Math.log(p / (1 - p))))));
   const LIKELY = 0.15;  // an over must be at 70+ in this share of runs to be called a likely window
 
   function quantile(sorted, q) {
@@ -29,10 +49,10 @@
     const N = bundle.runs;
     const H = bundle.horizon;
     const T = bundle.tension;
-    const out = { idx: st.idx, now: st.tension, runs: N, seed: bundle.seed, fitted: bundle.fitted, horizons: [], path: [], critical: null, window: null };
+    const out = { idx: st.idx, now: st.tension, runs: N, seed: bundle.seed, fitted: bundle.fitted, horizons: [], path: [], critical: null, window: null, closeFinish: null };
     if (bundle.empty) return Object.assign(out, { over: true });
 
-    // First legal ball at 70+, and first ball of a critical phase, in each run.
+    // First legal ball at 70+, and first ball of a tense phase, in each run.
     const cross = new Float32Array(N).fill(Infinity);
     const crit = new Float32Array(N).fill(Infinity);
     for (let i = 0; i < N; i++) {
@@ -55,15 +75,22 @@
       const peaks = [];
       let hit = 0;
       let phase = 0;
+      let whole = 0;
       let alive = 0;
+      let played = 0;
+      let sum = 0;
       for (let i = 0; i < N; i++) {
         let s = 0;
         let top = 0;
         for (let k = 0; k < n; k++) { const v = T[i * H + k]; s += v; if (v > top) top = v; }
         means.push(s / n); // a run that ends early scores 0 once it is over
+        // the ball that ends the match has no tension of its own
+        const on = Math.min(n, bundle.balls[i] - (bundle.finished[i] ? 1 : 0));
+        if (on > 0) { played++; sum += s / on; }
         peaks.push(top);
         if (cross[i] <= n) hit++;
         if (crit[i] <= n) phase++;
+        if (crit[i] + HOLD - 1 <= n) whole++;
         if (bundle.balls[i] >= n && !(bundle.finished[i] && bundle.balls[i] === n)) alive++;
       }
       const p = hit / N;
@@ -72,9 +99,9 @@
       asc(means);
       asc(peaks);
       out.horizons.push({
-        balls: h, covered: n, mean: m, median: quantile(means, 0.5), low: quantile(means, 0.1), high: quantile(means, 0.9),
+        balls: h, covered: n, mean: m, meanPlayed: played ? sum / played : 0, median: quantile(means, 0.5), low: quantile(means, 0.1), high: quantile(means, 0.9),
         peak: peaks.reduce((a, b) => a + b, 0) / N, peakHigh: quantile(peaks, 0.9),
-        reach: p, reachError: Sim.mcError(p, N), critical: c, criticalError: Sim.mcError(c, N), alive: alive / N,
+        reach: p, reachError: Sim.mcError(p, N), critical: c, phaseStarts: c, phaseError: Sim.mcError(c, N), phaseCompletes: whole / N, alive: alive / N,
       });
     }
 
@@ -96,11 +123,18 @@
       out.path.push({ ball: k + 1, mean: s / n, median: q(0.5), low: q(0.1), high: q(0.9), hot: hot / N, alive: n / N });
     }
 
-    // When the next critical phase starts, among runs that have one at all.
+    // When the next tense phase starts, among runs that have one at all.
     const when = asc(Array.from(crit).filter((v) => v < Infinity));
     const share = when.length / N;
     out.critical = { chance: share, error: Sim.mcError(share, N), never: 1 - share, balls: when.length >= 20 ? { early: quantile(when, 0.1), median: quantile(when, 0.5), late: quantile(when, 0.9) } : null };
     out.window = likelyWindow(bundle);
+    if (bundle.complete) {
+      let k = 0;
+      for (let i = 0; i < N; i++) k += bundle.close[i];
+      const range = Sim.interval(k / N, N);
+      const left = toCome(st);
+      out.closeFinish = { chance: finishChance(k / N, left), range: { low: finishChance(range.low, left), high: finishChance(range.high, left) }, inFutures: k / N };
+    }
     return out;
   }
 
@@ -132,5 +166,5 @@
   }
   const place = (slot) => ({ slot, inn: slot < 20 ? 1 : 2, over: (slot % 20) + 1 }); // overs as fans count them, from 1
 
-  return { forecast, likelyWindow, place, quantile, HORIZONS, HOLD, LIKELY };
+  return { forecast, finishChance, toCome, likelyWindow, place, quantile, HORIZONS, HOLD, LIKELY };
 });

@@ -10,7 +10,8 @@
    runs are too sure of themselves, because some sides are simply better on the
    day. On 2023 matches where the two disagreed, the formula was right and the
    raw runs were not. So runs are kept in the proportion the formula gives: if
-   it says 65%, 65% of the futures kept are ones the chasing side wins.
+   it says 65%, 65% of the futures kept are ones the chasing side wins. If too
+   few runs of one kind turn up, it stops short and `anchored` says by how much.
 
    Speed: win chance, tension and the situation's lookup cell depend only on
    runs (or runs needed), balls left and wickets in hand, so each is worked out
@@ -72,21 +73,27 @@
     return h >>> 0;
   }
 
-  const DEFAULTS = { runs: 1000, horizon: 2 * BALLS, seed: null, favourites: [], anchor: true };
+  /* A close finish, as the backtest reads it off a scorecard: won by 8 runs or
+     fewer, or with 4 balls or fewer to spare. Ends level counts too. */
+  const CLOSE = { runs: 8, balls: 4 };
+  const MOST = 100000; // runs in one go; the app never asks for more than 5,000
+  const DEFAULTS = { runs: 1000, horizon: 2 * BALLS, seed: null, favourites: [], anchor: true, paired: false };
   const TRIES = 3; // at most this many runs played for each one kept
 
   /* ---------- starting a job ----------
      Returns a job to step through in slices, so a slow phone never freezes.
      opts: runs, horizon (legal balls to look ahead), seed, favourites (ids),
-     anchor (keep runs in step with the win formula; needs runs that reach the end) */
+     anchor (keep runs in step with the win formula; needs runs that reach the end),
+     paired (each run has its own stream of luck, so the same run from two
+     slightly different states meets the same balls; for what-if) */
   function start(st, opts) {
     const o = Object.assign({}, DEFAULTS, opts);
     const bad = St.problem(st);
     if (bad) throw new Error(`cannot simulate this state: ${bad}`);
     const c = setting(st);
-    const N = Math.max(1, Math.floor(o.runs));
+    const N = Math.min(MOST, Math.max(1, Math.floor(Number.isFinite(o.runs) ? o.runs : DEFAULTS.runs)));
     const left = st.over ? 0 : st.ballsLeft * (st.inningsOver ? 0 : 1) + (st.inn === 1 ? st.limits[1] : 0);
-    const H = Math.max(1, Math.min(o.horizon, left));
+    const H = Math.max(1, Math.min(Number.isFinite(o.horizon) ? Math.floor(o.horizon) : DEFAULTS.horizon, left));
     const fav = new Set(o.favourites || []);
     const isFav = st.crease.map((b) => (b.id && fav.has(b.id) ? 1 : 0));
     const none = () => new Float32Array(N).fill(Infinity);
@@ -100,6 +107,10 @@
       firstBall: EVENTS.map(() => none()),              // and legal balls to it
       wickets: new Uint8Array(N * H), scored: new Uint16Array(N * H), // running counts, for what-if questions
       won: new Uint8Array(N), finished: new Uint8Array(N), // chase won; run reached the end of the match
+      close: new Uint8Array(N), tied: new Uint8Array(N),   // with a close finish; with the scores level
+      firstOut: new Uint8Array(N),                         // what the very next delivery was (intel/outcomes.js)
+      complete: left > 0 && H === left,                    // every run is played to the end of the match
+      offset: (St.endsToCome(st) - PACE.over) * (st.pace || 1), // an over's length takes in the change of ends after it: add this to some overs' lengths for the time of their last ball
       lastSlot: new Uint8Array(N).fill(255),            // and the over it ended in
       // per over of the match, for the planner
       slot: {
@@ -108,10 +119,11 @@
         open: new Uint8Array(N * SLOTS), boundaries: new Uint8Array(N * SLOTS), wickets: new Uint8Array(N * SLOTS),
         milestone: new Uint8Array(N * SLOTS), favourite: new Uint8Array(N * SLOTS), swing: new Float32Array(N * SLOTS),
         comeback: new Uint8Array(N * SLOTS), finale: new Float32Array(N * SLOTS),
+        setOut: new Uint8Array(N * SLOTS), cluster: new Uint8Array(N * SLOTS), live: new Uint8Array(N * SLOTS), // a set batter out, a cluster, a live last over
       },
     };
     const wins = Math.round(N * st.wp);
-    const job = { c, st, bundle, isFav, anyFav: fav.size > 0, rng: E.rngFrom(bundle.seed), tries: 0, rawWins: 0, room: o.anchor && left && H === left ? [N - wins, wins] : null };
+    const job = { c, st, bundle, isFav, anyFav: fav.size > 0, paired: !!o.paired, rng: E.rngFrom(bundle.seed), tries: 0, rawWins: 0, room: o.anchor && left && H === left ? [N - wins, wins] : null };
     if (!left) { bundle.done = N; bundle.empty = true; }
     return job;
   }
@@ -125,6 +137,7 @@
     const most = TRIES * bundle.runs;
     while (bundle.done < bundle.runs) {
       const i = bundle.done;
+      if (job.paired) job.rng = E.rngFrom((Math.imul(bundle.seed ^ (job.tries + 1), 2654435761) ^ (job.tries * 40503)) >>> 0);
       playOne(job, i);
       const won = bundle.won[i];
       job.tries++;
@@ -134,7 +147,11 @@
     }
     bundle.tries = job.tries;
     bundle.rawWin = job.rawWins / job.tries; // how often the chase won before anchoring
-    return bundle.done >= bundle.runs;
+    if (bundle.done < bundle.runs) return false;
+    let w = 0;
+    for (let i = 0; i < bundle.runs; i++) w += bundle.won[i];
+    bundle.anchored = job.room ? { target: job.st.wp, got: w / bundle.runs } : null;
+    return true;
   }
   // Clears a run that was not kept, so its row can be played again.
   function wipe(B, i) {
@@ -143,7 +160,7 @@
     for (let e = 0; e < EVENTS.length; e++) { B.first[e][i] = Infinity; B.firstBall[e][i] = Infinity; }
     const s = i * SLOTS;
     for (const k of Object.keys(B.slot)) if (k !== 'from') B.slot[k].fill(0, s, s + SLOTS);
-    B.won[i] = 0; B.finished[i] = 0; B.lastSlot[i] = 255;
+    B.won[i] = 0; B.finished[i] = 0; B.close[i] = 0; B.tied[i] = 0; B.lastSlot[i] = 255;
   }
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -168,6 +185,8 @@
     const srow = i * SLOTS;
     const S = B.slot;
     const pace = st.pace || 1;
+    const ends = PACE.over * pace;
+    let wait = St.endsToCome(st) * pace; // before the first ball; moments and times count it, the lengths of overs don't
     const anyFav = job.anyFav;
     let inn = st.inn;
     let total = st.total;
@@ -185,6 +204,7 @@
     let t = 0;
     let k = 0;
     let balls = 0;
+    let sent = 0;
     let wkts = 0;
     let runs = 0;
     let low = st.low;
@@ -193,7 +213,7 @@
     let wp = wp0;
     let alive = !st.over;
 
-    const mark = (e) => { if (B.first[e][i] === Infinity) { B.first[e][i] = t; B.firstBall[e][i] = k < 1 ? 1 : k; } };
+    const mark = (e) => { if (B.first[e][i] === Infinity) { B.first[e][i] = wait + t; B.firstBall[e][i] = k < 1 ? 1 : k; } };
     const breakInnings = () => {
       t += PACE.innings;
       need = total + 1;
@@ -229,6 +249,7 @@
       let out = 0;
       const base = q * K;
       while (T.cum[base + out] < u) out++;
+      if (!sent++) B.firstOut[i] = out;
 
       let got = 0;
       let bat = 0;
@@ -261,13 +282,13 @@
         wih--; wkts++;
         S.wickets[srow + slot]++;
         const ns = rng() < T.nonStrikerOut;
-        if ((ns ? nR : sR) >= RULES.setBatter) mark(EV.wicket);
-        if (balls - w2 <= RULES.clusterSpan) mark(EV.cluster);
+        if ((ns ? nR : sR) >= RULES.setBatter) { mark(EV.wicket); S.setOut[srow + slot] = 1; }
+        if (balls - w2 <= RULES.clusterSpan) { mark(EV.cluster); S.cluster[srow + slot] = 1; }
         w2 = w1; w1 = balls;
         if (ns) { nR = nB = nF = 0; } else { sR = sB = sF = 0; }
       } else if (ran & 1) { let x = sR; sR = nR; nR = x; x = sB; sB = nB; nB = x; x = sF; sF = nF; nF = x; }
       const overDone = isLegal && legal % 6 === 0;
-      if (overDone) { let x = sR; sR = nR; nR = x; x = sB; sB = nB; nB = x; x = sF; sF = nF; nF = x; t += PACE.over * pace; }
+      if (overDone) { let x = sR; sR = nR; nR = x; x = sB; sB = nB; nB = x; x = sF; sF = nF; nF = x; }
 
       // score the new state with the engine's own formulas
       const won = inn === 2 && need <= 0;
@@ -282,14 +303,14 @@
 
       if (ten >= RULES.tense) mark(EV.tense);
       if (wp - wp0 >= RULES.swing || wp0 - wp >= RULES.swing) mark(EV.swing);
-      if (overDone && inn === 2 && !closed && legal === limit - 6 && wp > RULES.alive[0] && wp < RULES.alive[1]) mark(EV.lastover);
+      if (overDone && inn === 2 && !closed && legal === limit - 6 && wp > RULES.alive[0] && wp < RULES.alive[1]) { mark(EV.lastover); S.live[srow + slot] = 1; }
       if (wp < low) low = wp;
       if (wp > high) high = wp;
 
       const sx = srow + slot;
       S.tension[sx] += ten;
       S.n[sx]++;
-      S.minutes[sx] = t - slotT;
+      S.minutes[sx] = (overDone ? t + ends : t) - slotT;
       const sw = wp > slotWp ? wp - slotWp : slotWp - wp;
       if (sw > S.swing[sx]) S.swing[sx] = sw;
       if ((low <= 0.2 && wp >= 0.4) || (high >= 0.8 && wp <= 0.6)) S.comeback[sx] = 1;
@@ -297,10 +318,15 @@
 
       if (isLegal && k <= H) {
         const x = row + k - 1;
-        B.tension[x] = ten; B.wp[x] = wp; B.time[x] = t; B.wickets[x] = wkts; B.scored[x] = runs;
+        B.tension[x] = ten; B.wp[x] = wp; B.time[x] = wait + t; B.wickets[x] = wkts; B.scored[x] = runs;
       }
+      if (overDone) t += ends; else if (closed) wait += ends; // the teams change ends after an unfinished over too
       if (closed) {
-        if (inn === 2) { alive = false; B.won[i] = won ? 1 : 0; B.finished[i] = 1; B.lastSlot[i] = slot; }
+        if (inn === 2) {
+          alive = false; B.won[i] = won ? 1 : 0; B.finished[i] = 1; B.lastSlot[i] = slot;
+          B.tied[i] = !won && need === 1 ? 1 : 0; // the losing margin is need - 1
+          B.close[i] = (won ? limit - legal <= CLOSE.balls : need - 1 <= CLOSE.runs) ? 1 : 0;
+        }
         else if (k < H) { breakInnings(); cell = look(c, inn, need, limit, wih); wp = c.wp[1][cell]; slot = -1; }
       }
     }
@@ -311,8 +337,19 @@
 
   // Monte Carlo error of a share estimated from n runs. This says how much a
   // rerun with another seed would wobble; it says nothing about how spread out
-  // the futures are, or whether the model is right.
+  // the futures are, or whether the model is right. Anchoring fixes the split
+  // between wins and losses, which can only make the true wobble smaller.
   const mcError = (p, n) => Math.sqrt(Math.max(p * (1 - p), 0.25 / n) / n);
+  /* A range for that share (Wilson), right near 0 and 1 as well: something that
+     came up in none of 300 futures may still have a 1 in 80 chance. z is 1.96
+     for 95% both ways, 1.645 for a one-sided 95% limit. */
+  function interval(p, n, z = 1.96) {
+    if (!(n > 0)) return { low: 0, high: 1 };
+    const a = p + (z * z) / (2 * n);
+    const b = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
+    const d = 1 + (z * z) / n;
+    return { low: Math.max(0, (a - b) / d), high: Math.min(1, (a + b) / d) };
+  }
 
-  return { run, start, step, setting, look, seedOf, slotOf, mcError, SLOTS, EV, MAX, DEFAULTS };
+  return { run, start, step, setting, look, seedOf, slotOf, mcError, interval, SLOTS, EV, MAX, DEFAULTS, CLOSE };
 });

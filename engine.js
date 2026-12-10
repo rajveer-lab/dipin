@@ -83,11 +83,11 @@
   const LEVEL = 196; // IPL 2026 average first-innings total, for feeds that give no level
   const levelOf = (match) => match.info.scoring || match.info.par || LEVEL;
   /* The same model scores other competitions well once it knows their level
-     (tools/accuracy.js: 11,000 matches in 18 competitions, chances off by 2.3
+     (tools/accuracy.js: 10,800 matches in 18 competitions, chances off by 2.3
      points on average). What is left is mostly how hard chasing is there:
      chasers in lower-scoring women's cricket win less often than the runs
      suggest, chasers in the PSL more often. data/levels.js carries that edge
-     per competition, learnt from past seasons; with it, 0.9 points. */
+     per competition, learnt from past seasons; with it, 1.1 points. */
   const edgeOf = (match) => match.info.chaseEdge || 0;
 
   function share(b, wih) {
@@ -219,10 +219,10 @@
     const b = P[w.bowler].short;
     const f = w.fielder ? P[w.fielder].short : '';
     switch (w.kind) {
-      case 'caught': return w.fielder === w.bowler ? `c & b ${b}` : `c ${f} b ${b}`;
+      case 'caught': return w.fielder === w.bowler ? `c & b ${b}` : f ? `c ${f} b ${b}` : `caught b ${b}`; // a feed may not name a substitute
       case 'bowled': return `b ${b}`;
       case 'lbw': return `lbw b ${b}`;
-      case 'stumped': return `st ${f} b ${b}`;
+      case 'stumped': return f ? `st ${f} b ${b}` : `stumped b ${b}`;
       case 'hitwicket': return `hit wicket b ${b}`;
       case 'retired': return 'retired';
       case 'runout': return f ? `run out (${f})` : 'run out';
@@ -354,7 +354,7 @@
     }
     if (s.inn === 2) {
       const bits = [`${n.chase} ${needLine(s)}`, dangerBatter(s)];
-      if (s.wkts >= 6) bits.push(`only ${10 - s.wkts} wickets left`);
+      if (s.wkts >= 6) bits.push(`only ${plural(10 - s.wkts, 'wicket')} left`);
       bits.push(deathBowler(s));
       return bits.filter(Boolean).join(', ') + '.';
     }
@@ -363,6 +363,7 @@
 
   // Alert groups the fan can switch on or off.
   const ALERT_GROUP = { tense: 'tense', lastover: 'tense', bigwicket: 'wickets', collapse: 'wickets', bigover: 'overs', milestone: 'overs', innings: 'breaks', result: 'breaks' };
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const ordinal = (n) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 
   // Win chance, tension and alerts for the newest ball. Runs once per ball as
@@ -425,7 +426,7 @@
     }
     if (d.inn === 2 && overDone && d.legalBalls === limits[1] - 6 && !s.matchOver && wp > 0.08 && wp < 0.92) {
       const last = lastOverBowler(s, P[d.bowler].name);
-      d.alerts.push({ kind: 'lastover', title: `Last over: ${s.need} needed`, body: `${team} need ${s.need} off 6 with ${10 - s.wkts} wickets left.${last ? ` ${last.short} to bowl it.` : ''}` });
+      d.alerts.push({ kind: 'lastover', title: `Last over: ${s.need} needed`, body: `${team} need ${s.need} off 6 with ${plural(10 - s.wkts, 'wicket')} left.${last ? ` ${last.short} to bowl it.` : ''}` });
     }
     if (d.inn === 1 && s.inningsOver && !s.matchOver) {
       const cut = s.revised && s.revised.overs !== 20 ? ` off ${s.revised.overs} overs` : '';
@@ -631,7 +632,8 @@
     const inOver = (same && same.over === d.over ? same.legalBalls - 6 * d.over : 0) + (d.legal ? 1 : 0);
     d.legalBalls = 6 * d.over + Math.min(6, inOver);
     d.label = raw.label || `${d.over}.${d.legal ? inOver : inOver + 1}`;
-    d.t = raw.t != null ? raw.t : (prev ? prev.t : 0) + (d.legal ? 0.6 : 0.3) + (d.wicket ? 1 : 0);
+    const ends = !prev ? 0 : prev.inn !== d.inn ? 20.5 : prev.over !== d.over ? 0.5 : 0; // the innings break, or a change of ends
+    d.t = raw.t != null ? raw.t : (prev ? prev.t : 0) + ends + (d.legal ? 0.6 : 0.3) + (d.wicket ? 1 : 0);
     d.text = raw.text || plainText(P, d);
     d.next = raw.next ? { s: raw.next.s, ns: raw.next.ns } : guessNext(d);
 
@@ -730,8 +732,8 @@
     const { first, chase } = n.names;
     const the = n.names.the ? 'the ' : '';
     const segText = f.segments.map((s) => {
-      if (hi) return `${s.team} ne ${s.balls} balls mein ${s.runs} run banaye, ${s.wkts} wicket gire (${s.fromScore} se ${s.toScore})`;
-      return `${s.team} scored ${s.runs} for ${s.wkts} in ${s.balls} balls (${s.fromScore} to ${s.toScore})`;
+      if (hi) return `${s.team} ne ${plural(s.balls, 'ball')} mein ${s.runs} run banaye, ${s.wkts} wicket gire (${s.fromScore} se ${s.toScore})`;
+      return `${s.team} scored ${s.runs} for ${s.wkts} in ${plural(s.balls, 'ball')} (${s.fromScore} to ${s.toScore})`;
     }).join(hi ? '; ' : ', then ');
     const swing = f.chaseChance.now - f.chaseChance.then;
     const leader = f.chaseChance.now >= 50 ? chase : first;
@@ -759,7 +761,7 @@
     if (n.matchOver) nextLine = hi ? 'Match khatam. Highlights dekh lo.' : 'That is the match. Catch the highlights.';
     else if (n.inn === 2) {
       const db = deathBowler(n);
-      nextLine = hi ? `Ab: ${chase} ko ${n.ballsLeft} balls mein ${n.need} chahiye.${db ? ` ${db.replace('has', 'ke paas').replace('left', 'bache hain')}.` : ''}`
+      nextLine = hi ? `Ab: ${chase} ko ${plural(n.ballsLeft, 'ball')} mein ${n.need} chahiye.${db ? ` ${db.replace('has', 'ke paas').replace('left', 'bache hain')}.` : ''}`
         : `Now: ${chase} ${needLine(n)}.${db ? ` ${db}.` : ''}`;
     } else {
       nextLine = hi ? `Ab: ${first} ${n.total}/${n.wkts} (${n.overs}), ${n.projected} tak ja sakte hain${n.par ? ` (par ${n.par})` : ''}.`

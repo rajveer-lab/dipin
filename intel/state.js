@@ -15,6 +15,9 @@
      change of ends. An over with no extras or wickets takes 4.1 minutes. */
   const PACE = { ball: 0.6, extra: 0.3, wicket: 1, over: 0.5, innings: 20 };
   const OVER_MIN = 6 * PACE.ball + PACE.over;
+  // The change of ends still to come when an over or an innings has just
+  // finished: the next ball waits for it. After an extra, the new over has begun.
+  const endsToCome = (st) => (st.inningsOver || (st.legal > 0 && st.legal % 6 === 0 && !st.afterExtra) ? PACE.over : 0);
 
   // How this match is running against that estimate, from its last 30 balls.
   // Only when the feed's times are real; estimated times would measure themselves.
@@ -79,13 +82,13 @@
       idx, inn: d.inn, total: d.total, wkts: d.wkts, legal: d.legalBalls, limits,
       target: d.inn === 2 ? target : inningsOver ? d.target : null,
       over: ended, inningsOver: inningsOver || ended,
-      ballsLeft: Math.max(0, max - d.legalBalls),
+      ballsLeft: Math.max(0, max - d.legalBalls), afterExtra: !d.legal,
       crease, wicketAt: wicketAt.slice(-2), justOut: !!d.wicket,
       wp: d.wp, tension: d.tension, low, high,
       level: E.levelOf(match), edge: E.edgeOf(match), female: match.info.gender === 'female',
       importance: match.info.importance || 0,
       bat: match.innings[d.inn - 1].bat, first: match.first, chase: match.chase,
-      t: d.t, pace: paceOf(match, idx), deliveries: idx - start + 1,
+      t: d.t, pace: paceOf(match, idx), realClock: !!match.info.realClock, deliveries: idx - start + 1,
     };
     if (d.inn === 2) st.need = Math.max(0, target - d.total);
     const bad = problem(st);
@@ -141,5 +144,5 @@
     return out;
   }
 
-  return { PACE, OVER_MIN, EVENTS, RULES, at, problem, paceOf, happened };
+  return { PACE, OVER_MIN, EVENTS, RULES, endsToCome, at, problem, paceOf, happened };
 });
