@@ -251,7 +251,7 @@ If a language model is connected it receives those figures and the finished answ
 - **All choices on 2023.**
 - **The app, not just the planner.** `Brain.react`, the function the app calls, is run on every ball with a simulated fan answering, including slow ones and ones who ignore pings. This is what caught the second fault: the planner on its own, called once an over, had looked fine.
 - **Rivals.** Random visits; an ordinary score app; classic pings; the best tuned rules that don't look ahead; planning from historical averages; and the habit of just watching the last few overs. That last one needs no app, and it is the hardest to beat.
-- **Checked twice.** The labels, the counts and the "watch the end" viewings of the fresh test were worked out again from the raw files by a separate program in another language, `tools/check-results.py`, and agreed.
+- **Checked twice.** The labels, the counts and the "watch the end" viewings of the fresh test were worked out again from the raw files by a separate program in another language, `tools/check-results.py`, and agreed. So did 456 viewings by the app on every 20th match, replayed from nothing but the calls it made (`tools/app-timeline.js`).
 - **Yardsticks.** Joy is our own definition, and the planner is built to collect something like it. So the main claims also rest on moments read off the scorecard alone, and on measures the planner was not built for.
 
 ## What is new here, and what isn't

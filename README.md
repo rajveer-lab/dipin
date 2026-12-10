@@ -153,8 +153,8 @@ dipin/
 ├── adapters/            Cricsheet match files to a live feed
 ├── data/                fitted models, replays and results
 ├── tests/               tests for every engine, the planner against exhaustive search, and the app
-├── tools/               training, backtest and reports
-└── docs/                method, results and a plan for testing with people
+├── tools/               training, backtest, reports and stress checks
+└── docs/                method, results, the test report and a plan for testing with people
 ```
 
 The engine doesn't know whether a ball is simulated, replayed or live. A live source only has to send balls in the format described at the top of `engine.js`.
@@ -162,10 +162,13 @@ The engine doesn't know whether a ball is simulated, replayed or live. A live so
 ## Tests and tools
 
 ```bash
-node --test                  # the engines, the app, and that a replay can't see balls to come
-node tools/check-engine.js   # the demo match against a recorded baseline
-node tools/check-replay.js   # both finals against Cricsheet's own scorecards
+node --test                         # the engines, the app, and that a replay can't see balls to come
+node tools/check-engine.js          # the demo match against a recorded baseline
+node tools/check-replay.js          # both finals against Cricsheet's own scorecards
+node tools/check-random-clicks.js   # 7,800 random clicks on the real app, in the tests' stand-in page
 ```
+
+[docs/TEST-REPORT.pdf](docs/TEST-REPORT.pdf) sums up every check on this version. For random clicks in a real browser, start the app with `node serve.js`, open it, and paste `tools/check-browser.js` into the browser's console.
 
 <details>
 <summary><b>Training and evaluation tools</b></summary>
@@ -180,7 +183,10 @@ These need match archives from [cricsheet.org/downloads](https://cricsheet.org/d
 | `tools/studies.js` | How many futures are enough, how to keep them in step with the win formula, and whether "safe" is safe |
 | `tools/audit-data.js` | Looks for leaks between training and test matches, and records exactly which data was used |
 | `tools/report.js` | Turns the two backtests into `docs/RESULTS.md`, the results above and the app's results page |
-| `tools/check-results.py` | A second opinion on a backtest: works out the matches, labels, main rival and limits again from the raw files, in Python and without the project's code |
+| `tools/check-results.py` | A second opinion on a backtest: works out the matches, labels, main rival and limits again from the raw files, in Python and without the project's code. Given a timeline from `tools/app-timeline.js`, it also replays the app's own viewings |
+| `tools/app-timeline.js` | Records what the whole app told its simulated fan on every 20th match of the fresh test: its calls, its news and when it said the fan could go |
+| `tools/check-random-matches.js` | 204 matches picked at random from the whole archive, rain and ties included, with random fans, limits and comings and goings, checked on every ball for crashes, impossible figures, broken limits and faulty sentences |
+| `tools/check-live-vs-loaded.js` | Reads every ball of a backtest's matches as it stood live and again from the loaded match, to show nothing leaks from later balls |
 | `tools/speed.js` | Times the whole pipeline on every ball of the bundled matches |
 | `tools/replay-all.js` | Replays every match as a live feed and checks the engine against Cricsheet |
 | `tools/accuracy.js` | Scores the win chances in each competition |
