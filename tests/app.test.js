@@ -177,6 +177,27 @@ test('app: only the risk engine says how long it is safe to leave', async () => 
   assert.equal(banner && banner[1], 'Quiet for now');
 });
 
+test('app: Restart plays the match again from the first ball, with nothing missed', () => {
+  const a = open();
+  const E = a.box.DipEngine;
+  const first = E.simulateMatch(E.SEED).balls[0];
+  // Opening the app starts eight overs into the chase, with a catch-up waiting.
+  assert.match(a.html('board'), /2nd innings · Over 8\.0/);
+  assert.match(a.html('welcome'), /You've been away/);
+  a.run(20000);
+  a.click('restart');
+  assert.match(a.html('board'), /1st innings · Over 0\.\d</);
+  assert.equal(a.html('welcome'), '');
+  assert.match(a.html('meter'), new RegExp(`<b>${first.tension}</b><span>tension`));
+  assert.ok(!/var\(--away\)"\/>/.test(a.html('chart')), 'nothing is shaded as missed');
+  assert.equal(a.last().idx, 0);
+  assert.equal(minutesLeft(a), 30);
+  // Picking a match in Settings still opens it at the opening scene.
+  a.click('pref', { pref: 'match', value: `cs-${a.box.DIPIN_REPLAYS[0].id}` });
+  assert.match(a.html('welcome'), /You've been away/);
+  assert.match(a.html('board'), /2nd innings · Over 8\.0/);
+});
+
 // ---------- nothing from outside is trusted ----------
 const EVIL = '<img src=x onerror=alert(1)>"\'`${1}</script>';
 const raw = (a) => ['board', 'winbar', 'meter', 'welcome', 'actions', 'plan', 'ahead', 'catchup', 'chart', 'alerts', 'feed', 'lock-clock', 'lock-score', 'lock-status', 'lock-notes', 'lock-foot', 'settings', 'lab-body', 'chat', 'ask-chips', 'toast'].filter((id) => /<img|onerror=alert\(1\)>|<\/script/i.test(a.html(id)));
