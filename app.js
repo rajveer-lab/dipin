@@ -149,7 +149,7 @@
     try { localStorage.setItem('dipin.prefs', JSON.stringify(S.prefs)); } catch (e) { /* ignore */ }
   }
 
-  // Alerts the fan would already have received before the opening scene.
+  // Alerts the fan would already have received by the ball the match opens at.
   function seedFired() {
     S.fired = [];
     for (let i = 0; i <= S.cursor; i++) {
@@ -496,17 +496,21 @@
     thinkNow();
     if (to > from) { S.windows.push({ from, to }); catchUp(from, to); } else render();
   }
-  function restart() {
+  // Opening a match, on load or from Settings, starts at the opening scene with a
+  // catch-up waiting. The Restart button plays it again from the first ball, with
+  // nothing missed, so the meter starts where the match did.
+  function restart(opt) {
+    const fromStart = !!(opt && opt.fromStart);
     closeSheets();
     Object.assign(S, {
-      cursor: OPEN_AT, playing: true, mode: 'watching', away: null, near: 0, lockNotes: [],
-      pending: { from: OPEN_FROM, to: OPEN_AT }, catchUp: null, windows: [{ from: OPEN_FROM, to: OPEN_AT }], chat: [],
+      cursor: fromStart ? 0 : OPEN_AT, playing: true, mode: 'watching', away: null, near: 0, lockNotes: [],
+      pending: fromStart ? null : { from: OPEN_FROM, to: OPEN_AT }, catchUp: null, windows: fromStart ? [] : [{ from: OPEN_FROM, to: OPEN_AT }], chat: [],
       session: Session.create(rulesFrom(S.prefs), 'watching'), view: null, lastAway: null, whatif: null, custom: null,
     });
     S.notifier = Notify.create({ limit: S.prefs.maxPings, sensitivity: S.prefs.sensitivity });
     seedFired();
     // What Dip In would have said when the fan left, so the first catch-up can look back on it.
-    S.left = Brain.think(M, OPEN_FROM, settingsFor());
+    S.left = fromStart ? null : Brain.think(M, OPEN_FROM, settingsFor());
     thinkNow();
     render();
     window.scrollTo(0, 0);
@@ -984,7 +988,7 @@
       case 'close-sheets': closeSheets(); break;
       case 'toggle-play': S.playing = !S.playing; acc = 0; renderDemo(); break;
       case 'speed': S.speed = Number(el.dataset.speed); acc = 0; renderDemo(); break;
-      case 'restart': restart(); break;
+      case 'restart': restart({ fromStart: true }); break;
       case 'pref':
         if (el.dataset.pref === 'match') {
           if (el.dataset.value !== S.prefs.match) { useMatch(el.dataset.value); savePrefs(); restart(); }
